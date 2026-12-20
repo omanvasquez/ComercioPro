@@ -65,7 +65,7 @@ export interface CartItem {
   isOverridden: boolean;
 }
 
-export type PaymentMethod = 'usd_cash' | 'ves_cash' | 'pago_movil' | 'punto_venta' | 'fiado';
+export type PaymentMethod = 'usd_cash' | 'ves_cash' | 'pago_movil' | 'punto_venta' | 'biopago' | 'cashea' | 'fiado';
 
 export interface PaymentSplit {
   method: PaymentMethod;
@@ -201,7 +201,7 @@ export interface Expense {
   category: ExpenseCategory;
   amountUSD: number;
   amountVES: number;
-  paymentMethod: 'usd_cash' | 'ves_cash' | 'pago_movil' | 'punto_venta';
+  paymentMethod: 'usd_cash' | 'ves_cash' | 'pago_movil' | 'punto_venta' | 'biopago';
   registeredBy?: string;
   notes?: string;
 }

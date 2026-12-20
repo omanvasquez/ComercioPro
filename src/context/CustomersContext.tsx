@@ -9,7 +9,7 @@ import { collection, doc, setDoc, deleteDoc, onSnapshot } from 'firebase/firesto
 interface CustomersContextType {
   customers: Customer[];
   transactions: CreditTransaction[];
-  addCustomer: (name: string, phone: string, creditLimitUSD: number) => Customer;
+  addCustomer: (name: string, phone: string, creditLimitUSD?: number) => Customer;
   updateCustomer: (id: string, updates: Partial<Customer>) => void;
   deleteCustomer: (id: string) => void;
   recordCharge: (
@@ -107,13 +107,13 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   }, [tenant?.id]);
 
-  const addCustomer = (name: string, phone: string, creditLimitUSD: number): Customer => {
+  const addCustomer = (name: string, phone: string, creditLimitUSD: number = 0): Customer => {
     const newCust: Customer = {
       id: 'cust_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
       tenantId: tenant?.id || 'tenant_cojedes_01',
       name,
       phone,
-      creditLimitUSD,
+      creditLimitUSD: 0,
       currentDebtUSD: 0,
       positiveBalanceUSD: 0,
       createdAt: Date.now(),
@@ -168,14 +168,7 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const customer = customers.find((c) => c.id === customerId);
     if (!customer) return { success: false, message: 'Cliente no encontrado' };
 
-    // Verificar límite de crédito
-    const projectedDebt = customer.currentDebtUSD + amountUSD;
-    if (customer.creditLimitUSD > 0 && projectedDebt > customer.creditLimitUSD) {
-      return {
-        success: false,
-        message: `Límite de crédito excedido. Tope: $${customer.creditLimitUSD.toFixed(2)}, Deuda actual: $${customer.currentDebtUSD.toFixed(2)}`,
-      };
-    }
+    // Sin límite de crédito (fiados libres para todos los clientes)
 
     // Si el cliente tiene saldo a favor, descontar primero de ahí
     let remainingCharge = amountUSD;

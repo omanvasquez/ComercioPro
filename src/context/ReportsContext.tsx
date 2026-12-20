@@ -21,6 +21,7 @@ interface ReportsContextType {
       unit: any;
       finalPriceUSD: number;
       finalPriceVES: number;
+      costUSD?: number;
     }[];
     payments: PaymentSplit[];
     changeGivenVES?: number;
@@ -43,6 +44,7 @@ interface ReportsContextType {
     cashVES: number;
     pagoMovilVES: number;
     puntoVES: number;
+    biopagoVES: number;
     creditIssuedUSD: number;
     creditCollectedUSD: number;
     ticketsCount: number;
@@ -64,6 +66,7 @@ interface ReportsContextType {
     cashVES: number;
     pagoMovilVES: number;
     puntoVES: number;
+    biopagoVES: number;
     creditIssuedUSD: number;
     creditCollectedUSD: number;
     expensesByCategory: Record<string, number>;
@@ -87,6 +90,7 @@ interface ReportsContextType {
     cashVES: number;
     pagoMovilVES: number;
     puntoVES: number;
+    biopagoVES: number;
     creditIssuedUSD: number;
     creditCollectedUSD: number;
     collectionRatePercent: number;
@@ -155,6 +159,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       unit: any;
       finalPriceUSD: number;
       finalPriceVES: number;
+      costUSD?: number;
     }[];
     payments: PaymentSplit[];
     changeGivenVES?: number;
@@ -171,7 +176,9 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const itemSnapshots: TicketItemSnapshot[] = items.map((cartItem) => {
       const liveProduct = products.find((p) => p.id === cartItem.productId);
       const isQuickSale = cartItem.productId.startsWith('quick_');
-      const costUSD = liveProduct ? liveProduct.costUSD : (isQuickSale ? 0 : cartItem.finalPriceUSD * 0.7); // Snapshot del costo en este segundo
+      const costUSD = liveProduct
+        ? liveProduct.costUSD
+        : (isQuickSale ? Math.max(0, cartItem.costUSD || 0) : cartItem.finalPriceUSD * 0.7); // Snapshot del costo en este segundo
       const itemTotalUSD = cartItem.finalPriceUSD * cartItem.quantity;
       const itemTotalVES = cartItem.finalPriceVES * cartItem.quantity;
       const itemCostTotal = costUSD * cartItem.quantity;
@@ -225,10 +232,23 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       customerName,
     };
 
-    // Si hubo pago con fiado, registrar el cargo en el micro-ledger
+    // Si hubo pago con Fiado y/o Cashea, registrar el cargo en el micro-ledger en una sola operación
     const fiadoPayment = payments.find((p) => p.method === 'fiado');
-    if (fiadoPayment && customerId && fiadoPayment.amountUSD > 0) {
-      recordCharge(customerId, fiadoPayment.amountUSD, ticketId, cashierName);
+    const casheaPayment = payments.find((p) => p.method === 'cashea');
+    const creditTotalUSD =
+      Math.round(((fiadoPayment?.amountUSD || 0) + (casheaPayment?.amountUSD || 0)) * 100) / 100;
+
+    if (customerId && creditTotalUSD > 0) {
+      let chargeNotes: string | undefined;
+      if (casheaPayment && fiadoPayment) {
+        const refPart = casheaPayment.reference ? ` (Ref: ${casheaPayment.reference})` : '';
+        chargeNotes = `Cashea $${casheaPayment.amountUSD.toFixed(2)}${refPart} + Fiado $${fiadoPayment.amountUSD.toFixed(2)}`;
+      } else if (casheaPayment) {
+        chargeNotes = casheaPayment.reference
+          ? `Cashea • Ref: ${casheaPayment.reference}`
+          : 'Cashea';
+      }
+      recordCharge(customerId, creditTotalUSD, ticketId, cashierName, chargeNotes);
     }
 
     const updated = [newTicket, ...sales];
@@ -308,6 +328,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     let cashVES = 0;
     let pagoMovilVES = 0;
     let puntoVES = 0;
+    let biopagoVES = 0;
     let creditIssuedUSD = 0;
 
     for (const ticket of todaySales) {
@@ -320,7 +341,8 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (p.method === 'ves_cash') cashVES += p.amountVES;
         if (p.method === 'pago_movil') pagoMovilVES += p.amountVES;
         if (p.method === 'punto_venta') puntoVES += p.amountVES;
-        if (p.method === 'fiado') creditIssuedUSD += p.amountUSD;
+        if (p.method === 'biopago') biopagoVES += p.amountVES;
+        if (p.method === 'fiado' || p.method === 'cashea') creditIssuedUSD += p.amountUSD;
       }
     }
 
@@ -335,6 +357,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
             if (p.method === 'ves_cash') cashVES += p.amountVES;
             if (p.method === 'pago_movil') pagoMovilVES += p.amountVES;
             if (p.method === 'punto_venta') puntoVES += p.amountVES;
+            if (p.method === 'biopago') biopagoVES += p.amountVES;
           }
         }
       }
@@ -348,6 +371,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const finalCashVES = Math.max(0, Math.round((cashVES - todayExpensesByMethod.cashVES) * 100) / 100);
     const finalPagoMovilVES = Math.max(0, Math.round((pagoMovilVES - todayExpensesByMethod.pagoMovilVES) * 100) / 100);
     const finalPuntoVES = Math.max(0, Math.round((puntoVES - todayExpensesByMethod.puntoVES) * 100) / 100);
+    const finalBiopagoVES = Math.max(0, Math.round((biopagoVES - todayExpensesByMethod.biopagoVES) * 100) / 100);
 
     return {
       date: new Date().toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long' }),
@@ -362,6 +386,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       cashVES: finalCashVES,
       pagoMovilVES: finalPagoMovilVES,
       puntoVES: finalPuntoVES,
+      biopagoVES: finalBiopagoVES,
       creditIssuedUSD: Math.round(creditIssuedUSD * 100) / 100,
       creditCollectedUSD: Math.round(creditCollectedUSD * 100) / 100,
       ticketsCount: todaySales.length,
@@ -412,6 +437,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     let cashVES = 0;
     let pagoMovilVES = 0;
     let puntoVES = 0;
+    let biopagoVES = 0;
 
     let creditIssuedUSD = 0;
     for (const s of weekSales) {
@@ -423,7 +449,8 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (p.method === 'ves_cash') cashVES += p.amountVES;
         if (p.method === 'pago_movil') pagoMovilVES += p.amountVES;
         if (p.method === 'punto_venta') puntoVES += p.amountVES;
-        if (p.method === 'fiado') creditIssuedUSD += p.amountUSD;
+        if (p.method === 'biopago') biopagoVES += p.amountVES;
+        if (p.method === 'fiado' || p.method === 'cashea') creditIssuedUSD += p.amountUSD;
       }
     }
 
@@ -439,6 +466,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (e.paymentMethod === 'ves_cash') cashVES -= e.amountVES;
       if (e.paymentMethod === 'pago_movil') pagoMovilVES -= e.amountVES;
       if (e.paymentMethod === 'punto_venta') puntoVES -= e.amountVES;
+      if (e.paymentMethod === 'biopago') biopagoVES -= e.amountVES;
     }
 
     let creditCollectedUSD = 0;
@@ -452,6 +480,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
             if (p.method === 'ves_cash') cashVES += p.amountVES;
             if (p.method === 'pago_movil') pagoMovilVES += p.amountVES;
             if (p.method === 'punto_venta') puntoVES += p.amountVES;
+            if (p.method === 'biopago') biopagoVES += p.amountVES;
           }
         }
       }
@@ -480,6 +509,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       cashVES: Math.max(0, Math.round(cashVES * 100) / 100),
       pagoMovilVES: Math.max(0, Math.round(pagoMovilVES * 100) / 100),
       puntoVES: Math.max(0, Math.round(puntoVES * 100) / 100),
+      biopagoVES: Math.max(0, Math.round(biopagoVES * 100) / 100),
       creditIssuedUSD: Math.round(creditIssuedUSD * 100) / 100,
       creditCollectedUSD: Math.round(creditCollectedUSD * 100) / 100,
       expensesByCategory,
@@ -529,6 +559,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     let cashVES = 0;
     let pagoMovilVES = 0;
     let puntoVES = 0;
+    let biopagoVES = 0;
 
     let creditIssuedUSD = 0;
     for (const s of currentMonthSales) {
@@ -540,7 +571,8 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (p.method === 'ves_cash') cashVES += p.amountVES;
         if (p.method === 'pago_movil') pagoMovilVES += p.amountVES;
         if (p.method === 'punto_venta') puntoVES += p.amountVES;
-        if (p.method === 'fiado') creditIssuedUSD += p.amountUSD;
+        if (p.method === 'biopago') biopagoVES += p.amountVES;
+        if (p.method === 'fiado' || p.method === 'cashea') creditIssuedUSD += p.amountUSD;
       }
     }
 
@@ -556,6 +588,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (e.paymentMethod === 'ves_cash') cashVES -= e.amountVES;
       if (e.paymentMethod === 'pago_movil') pagoMovilVES -= e.amountVES;
       if (e.paymentMethod === 'punto_venta') puntoVES -= e.amountVES;
+      if (e.paymentMethod === 'biopago') biopagoVES -= e.amountVES;
     }
 
     let creditCollectedUSD = 0;
@@ -569,6 +602,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
             if (p.method === 'ves_cash') cashVES += p.amountVES;
             if (p.method === 'pago_movil') pagoMovilVES += p.amountVES;
             if (p.method === 'punto_venta') puntoVES += p.amountVES;
+            if (p.method === 'biopago') biopagoVES += p.amountVES;
           }
         }
       }
@@ -603,6 +637,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       cashVES: Math.max(0, Math.round(cashVES * 100) / 100),
       pagoMovilVES: Math.max(0, Math.round(pagoMovilVES * 100) / 100),
       puntoVES: Math.max(0, Math.round(puntoVES * 100) / 100),
+      biopagoVES: Math.max(0, Math.round(biopagoVES * 100) / 100),
       creditIssuedUSD: Math.round(creditIssuedUSD * 100) / 100,
       creditCollectedUSD: Math.round(creditCollectedUSD * 100) / 100,
       collectionRatePercent,

@@ -18,6 +18,8 @@ export function printSaleTicket(ticket: SaleTicket, options: PrintTicketOptions)
     ves_cash: '💵 Efectivo Bs',
     pago_movil: '📱 Pago Móvil',
     punto_venta: '💳 Punto de Venta',
+    biopago: '🧬 BioPago',
+    cashea: '🛍️ Cashea (Por cobrar)',
     fiado: '📝 Fiado (Crédito)',
   };
 

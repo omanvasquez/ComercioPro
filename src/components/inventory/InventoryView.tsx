@@ -196,8 +196,8 @@ export const InventoryView: React.FC = () => {
       </div>
 
       {/* Filters & Search */}
-      <div className="p-4 bg-white border-b border-slate-200 flex flex-col sm:flex-row items-center gap-3 shrink-0">
-        <div className="relative flex-1 w-full">
+      <div className="p-4 bg-white border-b border-slate-200 flex flex-col gap-2.5 shrink-0">
+        <div className="relative w-full">
           <Search className="absolute left-3.5 top-2.5 w-4 h-4 text-slate-400" />
           <input
             type="text"
@@ -208,7 +208,7 @@ export const InventoryView: React.FC = () => {
           />
         </div>
 
-        <div className="flex items-center space-x-2 overflow-x-auto w-full sm:w-auto scrollbar-none">
+        <div className="flex items-center space-x-2 overflow-x-auto w-full scrollbar-none">
           {/* Botón rápido para ordenar por stock (menor a mayor) */}
           <button
             onClick={toggleStockSort}

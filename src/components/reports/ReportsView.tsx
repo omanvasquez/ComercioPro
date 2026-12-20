@@ -22,7 +22,11 @@ import {
   RotateCcw,
   AlertTriangle,
   ShieldCheck,
-  Check
+  Check,
+  FileDown,
+  Fingerprint,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { useReports } from '../../context/ReportsContext';
 import { useInventory } from '../../context/InventoryContext';
@@ -30,6 +34,7 @@ import { useCurrency } from '../../context/CurrencyContext';
 import { useExpenses } from '../../context/ExpensesContext';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import { useCustomers } from '../../context/CustomersContext';
 import { SaleTicket, CartItem, Product } from '../../types';
 import { 
   generateDailyClosingWhatsApp, 
@@ -63,10 +68,11 @@ interface ReportsViewProps {
 export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => {
   const { dailySummary, weeklySalesData, weeklySummary, topSellingProducts, monthlySummary, sales, clearAllCalculations, deleteSale } = useReports();
   const { products, wastes, getProductPriceUSD } = useInventory();
-  const { effectiveRate } = useCurrency();
-  const { tenant, isOwner, isCashier } = useAuth();
-  const { todayExpenses, deleteExpense, todayExpensesByMethod } = useExpenses();
+  const { effectiveRate, rates, isOverride } = useCurrency();
+  const { tenant, user, isOwner, isCashier } = useAuth();
+  const { todayExpenses, expenses, deleteExpense, todayExpensesByMethod } = useExpenses();
   const { loadCartItems } = useCart();
+  const { transactions, customers } = useCustomers();
 
   const [activeReportTab, setActiveReportTab] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [dailyHistoryView, setDailyHistoryView] = useState<'products' | 'tickets' | 'expenses' | 'wastes'>('products');
@@ -75,6 +81,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
   const [ticketToDelete, setTicketToDelete] = useState<SaleTicket | null>(null);
   const [ticketToCorrect, setTicketToCorrect] = useState<SaleTicket | null>(null);
   const [resetSuccessMessage, setResetSuccessMessage] = useState<string | null>(null);
+  const [isGeneratingPDF, setIsGeneratingPDF] = useState<boolean>(false);
+  const [expandedMethod, setExpandedMethod] = useState<
+    'usd_cash' | 'ves_cash' | 'pago_movil' | 'punto_venta' | 'biopago' | 'fiado_mov' | null
+  >(null);
 
   const handleConfirmReset = () => {
     clearAllCalculations();
@@ -142,6 +152,210 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
     const startOfToday = today.getTime();
     return sales.filter((s) => s.timestamp >= startOfToday);
   }, [sales]);
+
+  // Movimientos de fiados y abonos de hoy
+  const todayCreditTransactions = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const startOfToday = today.getTime();
+    return transactions.filter((t) => t.timestamp >= startOfToday);
+  }, [transactions]);
+
+  // Agrupación de tickets, abonos y gastos por método de pago (para el desplegable del Arqueo Diario)
+  const dailyEntriesByMethod = useMemo(() => {
+    type MethodKey = 'usd_cash' | 'ves_cash' | 'pago_movil' | 'punto_venta' | 'biopago' | 'fiado_mov';
+    interface MethodEntry {
+      id: string;
+      timestamp: number;
+      title: string;
+      subtitle: string;
+      primaryAmount: string;
+      secondaryAmount: string;
+      isNegative?: boolean;
+      badge?: { label: string; cls: string };
+      items?: { label: string; amount: string }[];
+      extraNote?: string;
+    }
+
+    const result: Record<MethodKey, MethodEntry[]> = {
+      usd_cash: [],
+      ves_cash: [],
+      pago_movil: [],
+      punto_venta: [],
+      biopago: [],
+      fiado_mov: [],
+    };
+
+    const fmtTime = (ts: number) =>
+      new Date(ts).toLocaleTimeString('es-VE', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+
+    const fmtBs = (v: number) =>
+      `Bs ${v.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    const paymentShortLabels: Record<string, string> = {
+      usd_cash: 'Efectivo $',
+      ves_cash: 'Efectivo Bs',
+      pago_movil: 'Pago Móvil',
+      punto_venta: 'Punto',
+      biopago: 'BioPago',
+      cashea: 'Cashea',
+      fiado: 'Fiado',
+    };
+
+    // 1. Tickets de venta de hoy
+    for (const ticket of todaySales) {
+      const isMixed = ticket.payments.length > 1;
+      const ticketItems = ticket.items.map((it) => ({
+        label: `${it.quantity} ${it.unit} × ${it.productName}`,
+        amount: `$${it.totalUSD.toFixed(2)}`,
+      }));
+      const mixSummary = isMixed
+        ? `Pagado: ${ticket.payments
+            .map((pm) => `${paymentShortLabels[pm.method] || pm.method} $${pm.amountUSD.toFixed(2)}`)
+            .join(' + ')}`
+        : undefined;
+
+      for (const p of ticket.payments) {
+        if (
+          p.method === 'usd_cash' ||
+          p.method === 'ves_cash' ||
+          p.method === 'pago_movil' ||
+          p.method === 'punto_venta' ||
+          p.method === 'biopago'
+        ) {
+          const isUSD = p.method === 'usd_cash';
+          result[p.method].push({
+            id: `${ticket.id}_${p.method}`,
+            timestamp: ticket.timestamp,
+            title: `Ticket #${ticket.ticketNumber}${ticket.customerName ? ` • ${ticket.customerName}` : ''}`,
+            subtitle: `${fmtTime(ticket.timestamp)} • ${ticket.cashierName || 'Cajero'}${
+              ticket.items.length > 0 ? ` • ${ticket.items.length} ${ticket.items.length === 1 ? 'art.' : 'arts.'}` : ''
+            }`,
+            primaryAmount: isUSD ? `$${p.amountUSD.toFixed(2)}` : fmtBs(p.amountVES),
+            secondaryAmount: isUSD ? fmtBs(p.amountVES) : `$${p.amountUSD.toFixed(2)}`,
+            badge: isMixed
+              ? { label: 'Mixto', cls: 'bg-slate-200 text-slate-700' }
+              : undefined,
+            items: ticketItems,
+            extraNote: mixSummary,
+          });
+        } else if (p.method === 'fiado' || p.method === 'cashea') {
+          const isCashea = p.method === 'cashea';
+          result.fiado_mov.push({
+            id: `${ticket.id}_${p.method}`,
+            timestamp: ticket.timestamp,
+            title: `Ticket #${ticket.ticketNumber}${ticket.customerName ? ` • ${ticket.customerName}` : ''}`,
+            subtitle: `${fmtTime(ticket.timestamp)} • ${ticket.cashierName || 'Cajero'}${
+              p.reference ? ` • Ref: ${p.reference}` : ''
+            }`,
+            primaryAmount: `+$${p.amountUSD.toFixed(2)}`,
+            secondaryAmount: fmtBs(p.amountVES),
+            isNegative: true,
+            badge: isCashea
+              ? { label: 'Cashea', cls: 'bg-yellow-100 text-yellow-900 border border-yellow-300' }
+              : { label: 'Fiado', cls: 'bg-rose-100 text-rose-800' },
+            items: ticketItems,
+            extraNote: mixSummary,
+          });
+        }
+      }
+    }
+
+    // 2. Abonos y cargos manuales de hoy
+    for (const tx of todayCreditTransactions) {
+      if (tx.type === 'abono') {
+        const methodsDesc =
+          tx.payments && tx.payments.length > 0
+            ? tx.payments.map((p) => paymentShortLabels[p.method] || p.method).join(', ')
+            : '';
+
+        result.fiado_mov.push({
+          id: `${tx.id}_fiado_abono`,
+          timestamp: tx.timestamp,
+          title: `Abono • ${tx.customerName}`,
+          subtitle: `${fmtTime(tx.timestamp)}${methodsDesc ? ` • ${methodsDesc}` : ''}${
+            tx.notes ? ` • ${tx.notes}` : ''
+          }`,
+          primaryAmount: `-$${tx.amountUSD.toFixed(2)}`,
+          secondaryAmount: fmtBs(tx.amountVES),
+          badge: { label: 'Abono', cls: 'bg-emerald-100 text-emerald-800' },
+        });
+
+        if (tx.payments) {
+          for (const p of tx.payments) {
+            if (
+              p.method === 'usd_cash' ||
+              p.method === 'ves_cash' ||
+              p.method === 'pago_movil' ||
+              p.method === 'punto_venta' ||
+              p.method === 'biopago'
+            ) {
+              const isUSD = p.method === 'usd_cash';
+              result[p.method].push({
+                id: `${tx.id}_${p.method}`,
+                timestamp: tx.timestamp,
+                title: `Abono • ${tx.customerName}`,
+                subtitle: `${fmtTime(tx.timestamp)}${tx.notes ? ` • ${tx.notes}` : ''}`,
+                primaryAmount: isUSD ? `$${p.amountUSD.toFixed(2)}` : fmtBs(p.amountVES),
+                secondaryAmount: isUSD ? fmtBs(p.amountVES) : `$${p.amountUSD.toFixed(2)}`,
+                badge: { label: 'Abono', cls: 'bg-emerald-100 text-emerald-800' },
+              });
+            }
+          }
+        }
+      } else if (tx.type === 'cargo' && !tx.saleTicketId) {
+        const isCashea = Boolean(tx.notes?.toLowerCase().includes('cashea'));
+        result.fiado_mov.push({
+          id: `${tx.id}_cargo`,
+          timestamp: tx.timestamp,
+          title: `Cargo • ${tx.customerName}`,
+          subtitle: `${fmtTime(tx.timestamp)}${tx.notes ? ` • ${tx.notes}` : ''}`,
+          primaryAmount: `+$${tx.amountUSD.toFixed(2)}`,
+          secondaryAmount: fmtBs(tx.amountVES),
+          isNegative: true,
+          badge: isCashea
+            ? { label: 'Cashea', cls: 'bg-yellow-100 text-yellow-900 border border-yellow-300' }
+            : { label: 'Fiado', cls: 'bg-rose-100 text-rose-800' },
+        });
+      }
+    }
+
+    // 3. Gastos de caja de hoy
+    for (const e of todayExpenses) {
+      const m = e.paymentMethod;
+      if (
+        m === 'usd_cash' ||
+        m === 'ves_cash' ||
+        m === 'pago_movil' ||
+        m === 'punto_venta' ||
+        m === 'biopago'
+      ) {
+        const isUSD = m === 'usd_cash';
+        result[m].push({
+          id: `${e.id}_${m}`,
+          timestamp: e.timestamp,
+          title: `Gasto • ${e.description}`,
+          subtitle: `${fmtTime(e.timestamp)} • ${categoryMeta[e.category]?.label || e.category}`,
+          primaryAmount: isUSD ? `-$${e.amountUSD.toFixed(2)}` : `-${fmtBs(e.amountVES)}`,
+          secondaryAmount: isUSD ? fmtBs(e.amountVES) : `$${e.amountUSD.toFixed(2)}`,
+          isNegative: true,
+          badge: { label: 'Gasto', cls: 'bg-rose-100 text-rose-800' },
+          extraNote: e.notes || undefined,
+        });
+      }
+    }
+
+    // Ordenar más recientes primero
+    (Object.keys(result) as MethodKey[]).forEach((k) => {
+      result[k].sort((a, b) => b.timestamp - a.timestamp);
+    });
+
+    return result;
+  }, [todaySales, todayCreditTransactions, todayExpenses]);
 
   // Consolidado de productos que han salido en el día
   const todayProductsSummary = useMemo(() => {
@@ -261,14 +475,129 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
     openWhatsAppLink(tenant?.phone || '', text);
   };
 
+  const handleDownloadDailyPDF = async () => {
+    if (isGeneratingPDF) return;
+    setIsGeneratingPDF(true);
+    try {
+      const { downloadOrShareDailyClosingPDF } = await import('../../services/dailyClosingPdf');
+      await downloadOrShareDailyClosingPDF({
+        storeName: tenant?.name || 'ComercioPro',
+        storePhone: tenant?.phone,
+        ownerEmail: tenant?.ownerEmail,
+        generatedBy: user?.name || user?.email || (isCashier ? 'Cajero' : 'Dueño'),
+        effectiveRate,
+        bcvRate: rates.bcv,
+        isManualRate: isOverride,
+        summary: dailySummary,
+        expensesByMethod: todayExpensesByMethod,
+        productsSold: todayProductsSummary,
+        totalItemsSold: totalItemsSoldToday,
+        sales: todaySales,
+        expenses: todayExpenses,
+        wastes: todayWastes,
+        creditTransactions: todayCreditTransactions,
+      });
+    } catch (err) {
+      console.error('Error al generar el PDF del cierre diario:', err);
+      alert('No se pudo generar el PDF del cierre diario. Intenta nuevamente.');
+    } finally {
+      setIsGeneratingPDF(false);
+    }
+  };
+
   const handleShareWeeklyWhatsApp = () => {
     const text = generateWeeklyReportWhatsApp(weeklySummary, tenant?.name || 'ComercioPro');
     openWhatsAppLink(tenant?.phone || '', text);
   };
 
+  const handleDownloadWeeklyPDF = async () => {
+    if (isGeneratingPDF) return;
+    setIsGeneratingPDF(true);
+    try {
+      const { downloadOrSharePeriodReportPDF } = await import('../../services/periodReportPdf');
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - 6);
+      startDate.setHours(0, 0, 0, 0);
+      const startTs = startDate.getTime();
+      const fmtShort = (d: Date) =>
+        d.toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+      await downloadOrSharePeriodReportPDF({
+        periodType: 'weekly',
+        periodLabel: 'Ultimos 7 Dias',
+        dateRangeLabel: `${fmtShort(startDate)} - ${fmtShort(new Date())}`,
+        storeName: tenant?.name || 'ComercioPro',
+        storePhone: tenant?.phone,
+        ownerEmail: tenant?.ownerEmail,
+        generatedBy: user?.name || user?.email || (isCashier ? 'Cajero' : 'Dueño'),
+        effectiveRate,
+        bcvRate: rates.bcv,
+        isManualRate: isOverride,
+        summary: weeklySummary,
+        sales: sales.filter((s) => s.timestamp >= startTs),
+        expenses: expenses.filter((e) => e.timestamp >= startTs),
+        wastes: weekWastes,
+        allProducts: products,
+        customers,
+        allTransactions: transactions,
+        inventoryValuationUSD,
+        inventoryRetailValuationUSD,
+        inventoryPotentialProfitUSD,
+      });
+    } catch (err) {
+      console.error('Error al generar el PDF semanal:', err);
+      alert('No se pudo generar el PDF semanal. Intenta nuevamente.');
+    } finally {
+      setIsGeneratingPDF(false);
+    }
+  };
+
   const handleShareMonthlyWhatsApp = () => {
     const text = generateMonthlyReportWhatsApp(monthlySummary, tenant?.name || 'ComercioPro');
     openWhatsAppLink(tenant?.phone || '', text);
+  };
+
+  const handleDownloadMonthlyPDF = async () => {
+    if (isGeneratingPDF) return;
+    setIsGeneratingPDF(true);
+    try {
+      const { downloadOrSharePeriodReportPDF } = await import('../../services/periodReportPdf');
+      const now = new Date();
+      const startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+      const startTs = startDate.getTime();
+      const fmtShort = (d: Date) =>
+        d.toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const monthLabel =
+        monthlySummary.monthName.charAt(0).toUpperCase() + monthlySummary.monthName.slice(1);
+
+      await downloadOrSharePeriodReportPDF({
+        periodType: 'monthly',
+        periodLabel: monthLabel,
+        dateRangeLabel: `${fmtShort(startDate)} - ${fmtShort(now)}`,
+        storeName: tenant?.name || 'ComercioPro',
+        storePhone: tenant?.phone,
+        ownerEmail: tenant?.ownerEmail,
+        generatedBy: user?.name || user?.email || (isCashier ? 'Cajero' : 'Dueño'),
+        effectiveRate,
+        bcvRate: rates.bcv,
+        isManualRate: isOverride,
+        summary: monthlySummary,
+        sales: sales.filter((s) => s.timestamp >= startTs),
+        expenses: expenses.filter((e) => e.timestamp >= startTs),
+        wastes: monthlyWastes,
+        allProducts: products,
+        customers,
+        allTransactions: transactions,
+        inventoryValuationUSD,
+        inventoryRetailValuationUSD,
+        inventoryPotentialProfitUSD,
+      });
+    } catch (err) {
+      console.error('Error al generar el PDF mensual:', err);
+      alert('No se pudo generar el PDF mensual. Intenta nuevamente.');
+    } finally {
+      setIsGeneratingPDF(false);
+    }
   };
 
   const maxWeeklyUSD = Math.max(...weeklySalesData.map((d) => d.totalUSD), 10);
@@ -380,13 +709,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
                 </p>
               </div>
 
-              <button
-                onClick={handleShareDailyWhatsApp}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition"
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>Enviar Cierre por WhatsApp</span>
-              </button>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  onClick={handleDownloadDailyPDF}
+                  disabled={isGeneratingPDF}
+                  className="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition border border-slate-600"
+                  title="Descargar o compartir el cierre diario completo en formato PDF"
+                >
+                  <FileDown className="w-4 h-4" />
+                  <span>{isGeneratingPDF ? 'Generando PDF...' : 'Descargar PDF'}</span>
+                </button>
+
+                <button
+                  onClick={handleShareDailyWhatsApp}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Enviar Cierre por WhatsApp</span>
+                </button>
+              </div>
             </div>
 
             {/* Main KPI Cards */}
@@ -460,7 +801,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
                     Arqueo de Gaveta y Bancos (Cierre de Caja)
                   </h4>
                   <p className="text-xs text-slate-500">
-                    Verifica lo que debe existir físicamente en caja y en tus cuentas bancarias:
+                    Toca cualquier método para desplegar los tickets, abonos y gastos de hoy:
                   </p>
                 </div>
                 {(todayExpensesByMethod.cashUSD > 0 || todayExpensesByMethod.cashVES > 0) && (
@@ -471,95 +812,299 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => setExpandedMethod(expandedMethod === 'usd_cash' ? null : 'usd_cash')}
+                  className={`p-3.5 rounded-xl border text-left flex items-center justify-between transition cursor-pointer ${
+                    expandedMethod === 'usd_cash'
+                      ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500'
+                      : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center space-x-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                       <DollarSign className="w-4 h-4" />
                     </div>
-                    <div>
-                      <span className="font-bold text-xs text-slate-800 block">Efectivo en Dólares ($)</span>
-                      <span className="text-[10px] text-slate-400">
-                        {todayExpensesByMethod.cashUSD > 0 ? `Gaveta (-$${todayExpensesByMethod.cashUSD.toFixed(2)} en gastos)` : 'Gaveta física de billetes'}
+                    <div className="min-w-0">
+                      <span className="font-bold text-xs text-slate-800 block truncate">Efectivo en Dólares ($)</span>
+                      <span className="text-[10px] text-slate-400 block truncate">
+                        {dailyEntriesByMethod.usd_cash.length} mov. •{' '}
+                        {todayExpensesByMethod.cashUSD > 0 ? `Gaveta (-$${todayExpensesByMethod.cashUSD.toFixed(2)} gastos)` : 'Gaveta física de billetes'}
                       </span>
                     </div>
                   </div>
-                  <span className="text-base font-black text-emerald-700">
-                    ${dailySummary.cashUSD.toFixed(2)}
-                  </span>
-                </div>
+                  <div className="flex items-center space-x-2 shrink-0">
+                    <span className="text-base font-black text-emerald-700">
+                      ${dailySummary.cashUSD.toFixed(2)}
+                    </span>
+                    {expandedMethod === 'usd_cash' ? (
+                      <ChevronUp className="w-4 h-4 text-emerald-600" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
+                    )}
+                  </div>
+                </button>
 
-                <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => setExpandedMethod(expandedMethod === 'ves_cash' ? null : 'ves_cash')}
+                  className={`p-3.5 rounded-xl border text-left flex items-center justify-between transition cursor-pointer ${
+                    expandedMethod === 'ves_cash'
+                      ? 'border-blue-500 bg-blue-50/40 ring-1 ring-blue-500'
+                      : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center space-x-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
                       <Banknote className="w-4 h-4" />
                     </div>
-                    <div>
-                      <span className="font-bold text-xs text-slate-800 block">Efectivo en Bolívares (Bs)</span>
-                      <span className="text-[10px] text-slate-400">
-                        {todayExpensesByMethod.cashVES > 0 ? `Gaveta (-Bs ${todayExpensesByMethod.cashVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })} en gastos)` : 'Gaveta física sencillo Bs'}
+                    <div className="min-w-0">
+                      <span className="font-bold text-xs text-slate-800 block truncate">Efectivo en Bolívares (Bs)</span>
+                      <span className="text-[10px] text-slate-400 block truncate">
+                        {dailyEntriesByMethod.ves_cash.length} mov. •{' '}
+                        {todayExpensesByMethod.cashVES > 0 ? `Gaveta (-Bs ${todayExpensesByMethod.cashVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })} gastos)` : 'Gaveta física sencillo Bs'}
                       </span>
                     </div>
                   </div>
-                  <span className="text-base font-black text-blue-700">
-                    Bs {dailySummary.cashVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
+                  <div className="flex items-center space-x-2 shrink-0">
+                    <span className="text-base font-black text-blue-700">
+                      Bs {dailySummary.cashVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+                    </span>
+                    {expandedMethod === 'ves_cash' ? (
+                      <ChevronUp className="w-4 h-4 text-blue-600" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
+                    )}
+                  </div>
+                </button>
 
-                <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => setExpandedMethod(expandedMethod === 'pago_movil' ? null : 'pago_movil')}
+                  className={`p-3.5 rounded-xl border text-left flex items-center justify-between transition cursor-pointer ${
+                    expandedMethod === 'pago_movil'
+                      ? 'border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-500'
+                      : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center space-x-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
                       <Smartphone className="w-4 h-4" />
                     </div>
-                    <div>
-                      <span className="font-bold text-xs text-slate-800 block">Pago Móvil Recibido</span>
-                      <span className="text-[10px] text-slate-400">
-                        {todayExpensesByMethod.pagoMovilVES > 0 ? `Banco (-Bs ${todayExpensesByMethod.pagoMovilVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })} en gastos)` : 'Estado de cuenta banco'}
+                    <div className="min-w-0">
+                      <span className="font-bold text-xs text-slate-800 block truncate">Pago Móvil Recibido</span>
+                      <span className="text-[10px] text-slate-400 block truncate">
+                        {dailyEntriesByMethod.pago_movil.length} mov. •{' '}
+                        {todayExpensesByMethod.pagoMovilVES > 0 ? `Banco (-Bs ${todayExpensesByMethod.pagoMovilVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })} gastos)` : 'Estado de cuenta banco'}
                       </span>
                     </div>
                   </div>
-                  <span className="text-base font-black text-indigo-700">
-                    Bs {dailySummary.pagoMovilVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
+                  <div className="flex items-center space-x-2 shrink-0">
+                    <span className="text-base font-black text-indigo-700">
+                      Bs {dailySummary.pagoMovilVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+                    </span>
+                    {expandedMethod === 'pago_movil' ? (
+                      <ChevronUp className="w-4 h-4 text-indigo-600" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
+                    )}
+                  </div>
+                </button>
 
-                <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => setExpandedMethod(expandedMethod === 'punto_venta' ? null : 'punto_venta')}
+                  className={`p-3.5 rounded-xl border text-left flex items-center justify-between transition cursor-pointer ${
+                    expandedMethod === 'punto_venta'
+                      ? 'border-amber-500 bg-amber-50/40 ring-1 ring-amber-500'
+                      : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center space-x-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                       <CreditCard className="w-4 h-4" />
                     </div>
-                    <div>
-                      <span className="font-bold text-xs text-slate-800 block">Punto de Venta</span>
-                      <span className="text-[10px] text-slate-400">
-                        {todayExpensesByMethod.puntoVES > 0 ? `Terminal (-Bs ${todayExpensesByMethod.puntoVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })} en gastos)` : 'Lote cierre de terminal'}
+                    <div className="min-w-0">
+                      <span className="font-bold text-xs text-slate-800 block truncate">Punto de Venta</span>
+                      <span className="text-[10px] text-slate-400 block truncate">
+                        {dailyEntriesByMethod.punto_venta.length} mov. •{' '}
+                        {todayExpensesByMethod.puntoVES > 0 ? `Terminal (-Bs ${todayExpensesByMethod.puntoVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })} gastos)` : 'Lote cierre de terminal'}
                       </span>
                     </div>
                   </div>
-                  <span className="text-base font-black text-amber-700">
-                    Bs {dailySummary.puntoVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
+                  <div className="flex items-center space-x-2 shrink-0">
+                    <span className="text-base font-black text-amber-700">
+                      Bs {dailySummary.puntoVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+                    </span>
+                    {expandedMethod === 'punto_venta' ? (
+                      <ChevronUp className="w-4 h-4 text-amber-600" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
+                    )}
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setExpandedMethod(expandedMethod === 'biopago' ? null : 'biopago')}
+                  className={`p-3.5 rounded-xl border text-left flex items-center justify-between transition cursor-pointer sm:col-span-2 ${
+                    expandedMethod === 'biopago'
+                      ? 'border-cyan-500 bg-cyan-50/40 ring-1 ring-cyan-500'
+                      : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center space-x-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0">
+                      <Fingerprint className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="font-bold text-xs text-slate-800 block truncate">BioPago (BDV)</span>
+                      <span className="text-[10px] text-slate-400 block truncate">
+                        {dailyEntriesByMethod.biopago.length} mov. •{' '}
+                        {todayExpensesByMethod.biopagoVES > 0 ? `BioPago (-Bs ${todayExpensesByMethod.biopagoVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })} gastos)` : 'Cierre biométrico BDV'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center space-x-2 shrink-0">
+                    <span className="text-base font-black text-cyan-700">
+                      Bs {dailySummary.biopagoVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+                    </span>
+                    {expandedMethod === 'biopago' ? (
+                      <ChevronUp className="w-4 h-4 text-cyan-600" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
+                    )}
+                  </div>
+                </button>
               </div>
 
               {/* Fiado balance */}
-              <div className="p-3.5 rounded-xl border border-rose-200 bg-rose-50/40 flex items-center justify-between mt-2">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={() => setExpandedMethod(expandedMethod === 'fiado_mov' ? null : 'fiado_mov')}
+                className={`w-full p-3.5 rounded-xl border text-left flex items-center justify-between mt-2 transition cursor-pointer ${
+                  expandedMethod === 'fiado_mov'
+                    ? 'border-rose-500 bg-rose-50/70 ring-1 ring-rose-500'
+                    : 'border-rose-200 bg-rose-50/40 hover:bg-rose-50/60'
+                }`}
+              >
+                <div className="flex items-center space-x-3 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
                     <BookOpen className="w-4 h-4" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="font-bold text-xs text-slate-800 block">Movimiento de Fiados Hoy</span>
-                    <span className="text-[10px] text-slate-500">
-                      Fiado otorgado: ${dailySummary.creditIssuedUSD.toFixed(2)} • Abonos cobrados: ${dailySummary.creditCollectedUSD.toFixed(2)}
+                    <span className="text-[10px] text-slate-500 block truncate">
+                      {dailyEntriesByMethod.fiado_mov.length} mov. • Otorgado: ${dailySummary.creditIssuedUSD.toFixed(2)} • Abonos: ${dailySummary.creditCollectedUSD.toFixed(2)}
                     </span>
                   </div>
                 </div>
-                <div className="text-right">
-                  <span className="text-xs font-bold text-slate-700 block">Balance Neto Fiados:</span>
-                  <span className={`text-sm font-black ${dailySummary.creditCollectedUSD >= dailySummary.creditIssuedUSD ? 'text-emerald-600' : 'text-rose-600'}`}>
-                    ${(dailySummary.creditCollectedUSD - dailySummary.creditIssuedUSD).toFixed(2)}
-                  </span>
+                <div className="flex items-center space-x-2 shrink-0">
+                  <div className="text-right">
+                    <span className="text-[10px] font-bold text-slate-600 block">Balance Neto:</span>
+                    <span className={`text-sm font-black ${dailySummary.creditCollectedUSD >= dailySummary.creditIssuedUSD ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      ${(dailySummary.creditCollectedUSD - dailySummary.creditIssuedUSD).toFixed(2)}
+                    </span>
+                  </div>
+                  {expandedMethod === 'fiado_mov' ? (
+                    <ChevronUp className="w-4 h-4 text-rose-600" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-slate-400" />
+                  )}
                 </div>
-              </div>
+              </button>
+
+              {/* Panel desplegable de movimientos del método seleccionado */}
+              {expandedMethod && (() => {
+                const methodTitles: Record<string, string> = {
+                  usd_cash: 'Efectivo en Dólares ($)',
+                  ves_cash: 'Efectivo en Bolívares (Bs)',
+                  pago_movil: 'Pago Móvil Recibido',
+                  punto_venta: 'Punto de Venta',
+                  biopago: 'BioPago (BDV)',
+                  fiado_mov: 'Fiados, Cashea y Abonos',
+                };
+                const entries = dailyEntriesByMethod[expandedMethod];
+                return (
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-slate-800">
+                        Detalle: {methodTitles[expandedMethod]} ({entries.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedMethod(null)}
+                        className="text-[11px] font-bold text-slate-500 hover:text-slate-800 px-2 py-0.5 rounded-lg hover:bg-slate-200/70 transition"
+                      >
+                        Cerrar ✕
+                      </button>
+                    </div>
+
+                    {entries.length === 0 ? (
+                      <p className="text-xs text-slate-400 text-center py-4 italic">
+                        No hay movimientos registrados hoy con este método.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-slate-200/70 bg-white rounded-xl border border-slate-200 overflow-hidden max-h-96 overflow-y-auto">
+                        {entries.map((entry) => (
+                          <div
+                            key={entry.id}
+                            className="px-3 py-2.5 text-xs hover:bg-slate-50/70 transition space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-bold text-slate-800 truncate">{entry.title}</span>
+                                  {entry.badge && (
+                                    <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${entry.badge.cls}`}>
+                                      {entry.badge.label}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[10px] text-slate-400 block truncate">
+                                  {entry.subtitle}
+                                </span>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span
+                                  className={`font-black block ${
+                                    entry.isNegative ? 'text-rose-600' : 'text-slate-900'
+                                  }`}
+                                >
+                                  {entry.primaryAmount}
+                                </span>
+                                <span className="text-[10px] text-slate-400 font-medium block">
+                                  {entry.secondaryAmount}
+                                </span>
+                              </div>
+                            </div>
+
+                            {entry.items && entry.items.length > 0 && (
+                              <div className="pl-2 border-l-2 border-slate-200 space-y-0.5">
+                                {entry.items.map((it, idx) => (
+                                  <div
+                                    key={idx}
+                                    className="flex items-center justify-between gap-2 text-[11px] text-slate-600"
+                                  >
+                                    <span className="truncate">{it.label}</span>
+                                    <span className="font-semibold text-slate-700 shrink-0">{it.amount}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {entry.extraNote && (
+                              <p className="text-[10px] text-slate-500 italic bg-slate-50 px-2 py-0.5 rounded-md">
+                                {entry.extraNote}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Historial de Salida de Mercancía y Ventas del Día */}
@@ -771,6 +1316,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
                                 ves_cash: { label: 'Efectivo Bs', bg: 'bg-blue-100', text: 'text-blue-800' },
                                 pago_movil: { label: 'Pago Móvil', bg: 'bg-indigo-100', text: 'text-indigo-800' },
                                 punto_venta: { label: 'Punto', bg: 'bg-amber-100', text: 'text-amber-800' },
+                                biopago: { label: 'BioPago', bg: 'bg-cyan-100', text: 'text-cyan-800' },
+                                cashea: { label: 'Cashea', bg: 'bg-yellow-100', text: 'text-yellow-900' },
                                 fiado: { label: 'Fiado', bg: 'bg-rose-100', text: 'text-rose-800' },
                               };
                               const meta = methodLabels[p.method] || { label: p.method, bg: 'bg-slate-100', text: 'text-slate-800' };
@@ -863,6 +1410,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
                             ves_cash: 'Efectivo Bs',
                             pago_movil: 'Pago Móvil',
                             punto_venta: 'Punto de Venta',
+                            biopago: 'BioPago',
                           };
 
                           const catMeta = categoryLabels[expense.category] || categoryLabels.otro;
@@ -1032,13 +1580,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
                 </p>
               </div>
 
-              <button
-                onClick={handleShareWeeklyWhatsApp}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition"
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>Enviar Balance Semanal por WhatsApp</span>
-              </button>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  onClick={handleDownloadWeeklyPDF}
+                  disabled={isGeneratingPDF}
+                  className="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition border border-slate-600"
+                  title="Descargar o compartir el reporte semanal completo en formato PDF"
+                >
+                  <FileDown className="w-4 h-4" />
+                  <span>{isGeneratingPDF ? 'Generando PDF...' : 'Descargar PDF'}</span>
+                </button>
+
+                <button
+                  onClick={handleShareWeeklyWhatsApp}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Enviar Balance Semanal por WhatsApp</span>
+                </button>
+              </div>
             </div>
 
             {/* Main KPI Cards (Semana) */}
@@ -1209,6 +1769,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
                     Bs {weeklySummary.puntoVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
+
+                <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center justify-between sm:col-span-2">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-8 h-8 rounded-lg bg-cyan-100 text-cyan-700 flex items-center justify-center">
+                      <Fingerprint className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <span className="font-bold text-xs text-slate-800 block">BioPago (BDV)</span>
+                      <span className="text-[10px] text-slate-400">Sistema biométrico</span>
+                    </div>
+                  </div>
+                  <span className="text-base font-black text-cyan-700">
+                    Bs {weeklySummary.biopagoVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
               </div>
 
               {/* Fiado balance de la semana */}
@@ -1336,13 +1911,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
                 </p>
               </div>
 
-              <button
-                onClick={handleShareMonthlyWhatsApp}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition"
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>Enviar Cierre Mensual por WhatsApp</span>
-              </button>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  onClick={handleDownloadMonthlyPDF}
+                  disabled={isGeneratingPDF}
+                  className="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition border border-slate-600"
+                  title="Descargar o compartir el cierre financiero mensual completo en formato PDF"
+                >
+                  <FileDown className="w-4 h-4" />
+                  <span>{isGeneratingPDF ? 'Generando PDF...' : 'Descargar PDF'}</span>
+                </button>
+
+                <button
+                  onClick={handleShareMonthlyWhatsApp}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Enviar Cierre Mensual por WhatsApp</span>
+                </button>
+              </div>
             </div>
 
             {/* Main KPI Cards (Mes) */}
@@ -1471,6 +2058,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
                   </div>
                   <span className="text-base font-black text-amber-700">
                     Bs {monthlySummary.puntoVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center justify-between sm:col-span-2">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-8 h-8 rounded-lg bg-cyan-100 text-cyan-700 flex items-center justify-center">
+                      <Fingerprint className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <span className="font-bold text-xs text-slate-800 block">BioPago (BDV)</span>
+                      <span className="text-[10px] text-slate-400">Acumulado biométrico BDV</span>
+                    </div>
+                  </div>
+                  <span className="text-base font-black text-cyan-700">
+                    Bs {monthlySummary.biopagoVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
               </div>

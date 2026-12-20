@@ -12,7 +12,7 @@ interface ExpensesContextType {
     category: ExpenseCategory;
     amountUSD: number;
     amountVES: number;
-    paymentMethod: 'usd_cash' | 'ves_cash' | 'pago_movil' | 'punto_venta';
+    paymentMethod: 'usd_cash' | 'ves_cash' | 'pago_movil' | 'punto_venta' | 'biopago';
     registeredBy?: string;
     notes?: string;
   }) => Expense;
@@ -26,6 +26,7 @@ interface ExpensesContextType {
     cashVES: number;
     pagoMovilVES: number;
     puntoVES: number;
+    biopagoVES: number;
   };
 }
 
@@ -82,7 +83,7 @@ export const ExpensesProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     category: ExpenseCategory;
     amountUSD: number;
     amountVES: number;
-    paymentMethod: 'usd_cash' | 'ves_cash' | 'pago_movil' | 'punto_venta';
+    paymentMethod: 'usd_cash' | 'ves_cash' | 'pago_movil' | 'punto_venta' | 'biopago';
     registeredBy?: string;
     notes?: string;
   }): Expense => {
@@ -155,12 +156,14 @@ export const ExpensesProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     let cashVES = 0;
     let pagoMovilVES = 0;
     let puntoVES = 0;
+    let biopagoVES = 0;
 
     for (const e of todayExpenses) {
       if (e.paymentMethod === 'usd_cash') cashUSD += e.amountUSD;
       if (e.paymentMethod === 'ves_cash') cashVES += e.amountVES;
       if (e.paymentMethod === 'pago_movil') pagoMovilVES += e.amountVES;
       if (e.paymentMethod === 'punto_venta') puntoVES += e.amountVES;
+      if (e.paymentMethod === 'biopago') biopagoVES += e.amountVES;
     }
 
     return {
@@ -168,6 +171,7 @@ export const ExpensesProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       cashVES: Math.round(cashVES * 100) / 100,
       pagoMovilVES: Math.round(pagoMovilVES * 100) / 100,
       puntoVES: Math.round(puntoVES * 100) / 100,
+      biopagoVES: Math.round(biopagoVES * 100) / 100,
     };
   }, [todayExpenses]);
 

@@ -25,6 +25,7 @@ import { CheckoutModal } from './CheckoutModal';
 import { PriceOverrideModal } from './PriceOverrideModal';
 import { ExpenseModal } from '../expenses/ExpenseModal';
 import { QuickSaleModal } from './QuickSaleModal';
+import { CustomItemModal } from './CustomItemModal';
 
 export const POSView: React.FC = () => {
   const { products, categories: customCategories, getProductPriceUSD, getProductPriceVES, getProductBasePriceUSD } = useInventory();
@@ -59,6 +60,7 @@ export const POSView: React.FC = () => {
   const [itemToOverride, setItemToOverride] = useState<CartItem | null>(null);
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState<boolean>(false);
   const [isQuickSaleOpen, setIsQuickSaleOpen] = useState<boolean>(false);
+  const [isCustomItemOpen, setIsCustomItemOpen] = useState<boolean>(false);
   const [quickSaleCheckout, setQuickSaleCheckout] = useState<{
     cartItems: CartItem[];
     totalUSD: number;
@@ -182,7 +184,7 @@ export const POSView: React.FC = () => {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ignore if any modal is currently open
-      if (isCheckoutOpen || isExpenseModalOpen || isQuickSaleOpen || !!itemToOverride) {
+      if (isCheckoutOpen || isExpenseModalOpen || isQuickSaleOpen || isCustomItemOpen || !!itemToOverride) {
         return;
       }
 
@@ -219,7 +221,7 @@ export const POSView: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isCheckoutOpen, isExpenseModalOpen, isQuickSaleOpen, itemToOverride, handleProcessBarcode]);
+  }, [isCheckoutOpen, isExpenseModalOpen, isQuickSaleOpen, isCustomItemOpen, itemToOverride, handleProcessBarcode]);
 
   return (
     <div className="h-[calc(100vh-4rem)] flex flex-col md:flex-row overflow-hidden pb-16 md:pb-0 relative">
@@ -403,22 +405,33 @@ export const POSView: React.FC = () => {
       <div className="hidden md:flex flex-col w-96 bg-white border-l border-slate-200 h-full shrink-0">
         
         {/* Cart Header */}
-        <div className="p-4 border-b border-slate-200 flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <span className="font-black text-base text-slate-800">Ticket de Compra</span>
-            <span className="text-xs bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded-full">
+        <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-2 min-w-0">
+            <span className="font-black text-base text-slate-800 whitespace-nowrap">Ticket de Compra</span>
+            <span className="text-xs bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
               {cart.length} ítems
             </span>
           </div>
-          {cart.length > 0 && (
+          <div className="flex items-center space-x-2 shrink-0">
             <button
-              onClick={clearCart}
-              className="text-xs text-rose-500 hover:text-rose-700 font-bold flex items-center space-x-1"
+              type="button"
+              onClick={() => setIsCustomItemOpen(true)}
+              className="text-xs px-2.5 py-1 rounded-lg bg-brand-emerald-50 hover:bg-brand-emerald-100 text-brand-emerald-700 border border-brand-emerald-200 font-bold flex items-center space-x-1 transition active:scale-95"
+              title="Agregar un artículo libre fuera de inventario al ticket actual"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Vaciar</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Libre</span>
             </button>
-          )}
+            {cart.length > 0 && (
+              <button
+                onClick={clearCart}
+                className="text-xs text-rose-500 hover:text-rose-700 font-bold flex items-center space-x-1"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Vaciar</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Cart Line Items */}
@@ -445,10 +458,15 @@ export const POSView: React.FC = () => {
                   <div className="flex items-start justify-between">
                     <div className="min-w-0 pr-2">
                       <h5 className="font-bold text-xs text-slate-800 truncate">{item.product.name}</h5>
-                      <div className="flex items-center space-x-2 mt-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                         <span className="text-[11px] text-slate-500 font-semibold">
                           ${item.finalPriceUSD.toFixed(2)} c/u
                         </span>
+                        {item.product.id.startsWith('quick_') && (
+                          <span className="text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.2 rounded">
+                            Sin inventario
+                          </span>
+                        )}
                         {item.product.discountPercent && item.product.discountPercent > 0 && (
                           <span className="text-[9px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded">
                             -{item.product.discountPercent}%
@@ -645,7 +663,16 @@ export const POSView: React.FC = () => {
                   {cart.length} {cart.length === 1 ? 'producto' : 'productos'} ({totalItemsCount} unid.)
                 </span>
               </div>
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-1.5">
+                <button
+                  type="button"
+                  onClick={() => setIsCustomItemOpen(true)}
+                  className="text-xs px-2.5 py-1 rounded-lg bg-brand-emerald-50 hover:bg-brand-emerald-100 text-brand-emerald-700 border border-brand-emerald-200 font-bold flex items-center space-x-1 transition active:scale-95"
+                  title="Agregar un artículo libre fuera de inventario al ticket actual"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Libre</span>
+                </button>
                 {cart.length > 0 && (
                   <button
                     type="button"
@@ -702,13 +729,18 @@ export const POSView: React.FC = () => {
                       <div className="flex items-start justify-between">
                         <div className="min-w-0 pr-2">
                           <h5 className="font-bold text-sm text-slate-800 leading-snug">{item.product.name}</h5>
-                          <div className="flex items-center space-x-2 mt-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                             <span className="text-xs text-slate-500 font-semibold">
                               ${item.finalPriceUSD.toFixed(2)} c/u
                             </span>
                             <span className="text-[11px] text-slate-400">
                               (Bs {item.finalPriceVES.toFixed(2)})
                             </span>
+                            {item.product.id.startsWith('quick_') && (
+                              <span className="text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.2 rounded">
+                                Sin inventario
+                              </span>
+                            )}
                             {item.product.discountPercent && item.product.discountPercent > 0 && (
                               <span className="text-[9px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded">
                                 -{item.product.discountPercent}%
@@ -881,6 +913,31 @@ export const POSView: React.FC = () => {
         <ExpenseModal
           isOpen={isExpenseModalOpen}
           onClose={() => setIsExpenseModalOpen(false)}
+        />
+      )}
+
+      {/* Custom Item Modal (Artículo libre para el ticket actual) */}
+      {isCustomItemOpen && (
+        <CustomItemModal
+          isOpen={isCustomItemOpen}
+          onClose={() => setIsCustomItemOpen(false)}
+          onAdd={(data) => {
+            const customProduct: Product = {
+              id: `quick_${Date.now()}`,
+              tenantId: tenant?.id || 'tenant_comercio_01',
+              name: data.name,
+              category: 'Venta Libre',
+              pricingMode: data.pricingMode,
+              priceUSD: data.amountUSD,
+              priceVES: data.amountVES,
+              costUSD: data.costUSD,
+              stock: 0,
+              unit: 'unidad',
+              updatedAt: Date.now(),
+            };
+            addToCart(customProduct, data.quantity);
+            setIsCustomItemOpen(false);
+          }}
         />
       )}
 

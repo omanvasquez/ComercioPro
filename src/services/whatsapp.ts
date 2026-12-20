@@ -32,6 +32,8 @@ export function generateSaleTicketWhatsApp(ticket: SaleTicket, storeName: string
         ves_cash: '💵 Efectivo Bs',
         pago_movil: '📱 Pago Móvil',
         punto_venta: '💳 Punto de Venta',
+        biopago: '🧬 BioPago',
+        cashea: '🛍️ Cashea (Por cobrar)',
         fiado: '📝 Fiado (Crédito)',
       };
       return `  - ${labels[p.method] || p.method}: $${p.amountUSD.toFixed(2)} (Bs ${p.amountVES.toFixed(2)})`;
@@ -105,6 +107,7 @@ export function generateDailyClosingWhatsApp(
     cashVES: number;
     pagoMovilVES: number;
     puntoVES: number;
+    biopagoVES?: number;
     creditIssuedUSD: number;
     creditCollectedUSD: number;
   },
@@ -150,6 +153,7 @@ ${summary.expensesUSD ? `💸 *Total Gastos de Caja:* -$${summary.expensesUSD.to
 - 💵 Efectivo Bs: Bs ${summary.cashVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
 - 📱 Pago Móvil: Bs ${summary.pagoMovilVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
 - 💳 Punto de Venta: Bs ${summary.puntoVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+- 🧬 BioPago: Bs ${(summary.biopagoVES || 0).toLocaleString('es-VE', { minimumFractionDigits: 2 })}
 
 📝 *Balance de Fiados:*
 - Fiados concedidos hoy: $${summary.creditIssuedUSD.toFixed(2)}
@@ -175,6 +179,7 @@ export function generateWeeklyReportWhatsApp(
     cashVES: number;
     pagoMovilVES: number;
     puntoVES: number;
+    biopagoVES?: number;
     creditIssuedUSD: number;
     creditCollectedUSD: number;
   },
@@ -197,6 +202,7 @@ export function generateWeeklyReportWhatsApp(
 • 💵 Efectivo Bs: Bs ${summary.cashVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
 • 📱 Pago Móvil: Bs ${summary.pagoMovilVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
 • 💳 Punto de Venta: Bs ${summary.puntoVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+• 🧬 BioPago: Bs ${(summary.biopagoVES || 0).toLocaleString('es-VE', { minimumFractionDigits: 2 })}
 
 📝 *Movimiento de Fiados de la Semana:*
 • Fiados otorgados: $${summary.creditIssuedUSD.toFixed(2)}
@@ -224,6 +230,7 @@ export function generateMonthlyReportWhatsApp(
     cashVES: number;
     pagoMovilVES: number;
     puntoVES: number;
+    biopagoVES?: number;
     creditIssuedUSD: number;
     creditCollectedUSD: number;
     collectionRatePercent: number;
@@ -247,6 +254,7 @@ ${summary.growthPercent !== 0 ? `🚀 Crecimiento vs mes anterior: ${summary.gro
 • 💵 Efectivo Bs: Bs ${summary.cashVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
 • 📱 Pago Móvil: Bs ${summary.pagoMovilVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
 • 💳 Punto de Venta: Bs ${summary.puntoVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+• 🧬 BioPago: Bs ${(summary.biopagoVES || 0).toLocaleString('es-VE', { minimumFractionDigits: 2 })}
 
 📝 *Créditos y Fiados del Mes:*
 • Fiados otorgados: $${summary.creditIssuedUSD.toFixed(2)}

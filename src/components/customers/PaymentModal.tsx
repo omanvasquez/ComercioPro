@@ -25,6 +25,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const [vesCash, setVesCash] = useState<string>('');
   const [pagoMovil, setPagoMovil] = useState<string>('');
   const [puntoVenta, setPuntoVenta] = useState<string>('');
+  const [biopago, setBiopago] = useState<string>('');
   const [saveSurplusAsCredit, setSaveSurplusAsCredit] = useState<boolean>(true);
   const [notes, setNotes] = useState<string>('');
 
@@ -34,8 +35,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const valVesCash = parseFloat(vesCash) || 0;
   const valPagoMovil = parseFloat(pagoMovil) || 0;
   const valPuntoVenta = parseFloat(puntoVenta) || 0;
+  const valBiopago = parseFloat(biopago) || 0;
 
-  const totalAbonoUSD = Math.round((valUsdCash + toUSD(valVesCash) + toUSD(valPagoMovil) + toUSD(valPuntoVenta)) * 100) / 100;
+  const totalAbonoUSD = Math.round((valUsdCash + toUSD(valVesCash) + toUSD(valPagoMovil) + toUSD(valPuntoVenta) + toUSD(valBiopago)) * 100) / 100;
   const totalAbonoVES = toVES(totalAbonoUSD);
 
   const fillExactDebt = () => {
@@ -43,6 +45,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     setVesCash('');
     setPagoMovil('');
     setPuntoVenta('');
+    setBiopago('');
   };
 
   const handleProcessPayment = () => {
@@ -60,6 +63,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     }
     if (valPuntoVenta > 0) {
       payments.push({ method: 'punto_venta', amountUSD: toUSD(valPuntoVenta), amountVES: valPuntoVenta });
+    }
+    if (valBiopago > 0) {
+      payments.push({ method: 'biopago', amountUSD: toUSD(valBiopago), amountVES: valBiopago });
     }
 
     const res = recordPayment(
@@ -167,6 +173,18 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   placeholder="0.00"
                   value={puntoVenta}
                   onChange={(e) => setPuntoVenta(e.target.value)}
+                  className="w-full font-black text-sm bg-transparent focus:outline-none"
+                />
+              </div>
+
+              <div className="p-2 rounded-xl border border-slate-200 bg-slate-50 col-span-2">
+                <span className="text-[10px] font-bold text-slate-500 block">BioPago (Bs)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={biopago}
+                  onChange={(e) => setBiopago(e.target.value)}
                   className="w-full font-black text-sm bg-transparent focus:outline-none"
                 />
               </div>

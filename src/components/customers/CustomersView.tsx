@@ -21,7 +21,7 @@ import { PaymentModal } from './PaymentModal';
 import { CustomerDetailsModal } from './CustomerDetailsModal';
 
 export const CustomersView: React.FC = () => {
-  const { customers, addCustomer, updateCustomer, deleteCustomer } = useCustomers();
+  const { customers, transactions, addCustomer, updateCustomer, deleteCustomer } = useCustomers();
   const { toVES } = useCurrency();
   const { isOwner } = useAuth();
 
@@ -38,7 +38,6 @@ export const CustomersView: React.FC = () => {
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [editName, setEditName] = useState<string>('');
   const [editPhone, setEditPhone] = useState<string>('');
-  const [editLimit, setEditLimit] = useState<string>('30');
 
   // Delete customer state
   const [deletingCustomer, setDeletingCustomer] = useState<Customer | null>(null);
@@ -46,29 +45,81 @@ export const CustomersView: React.FC = () => {
   // New customer form state
   const [newName, setNewName] = useState<string>('');
   const [newPhone, setNewPhone] = useState<string>('');
-  const [newLimit, setNewLimit] = useState<string>('30');
+
+  const casheaCustomerIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const c of customers) {
+      if (c.currentDebtUSD > 0) {
+        const hasTag = transactions.some(
+          (t) =>
+            t.customerId === c.id &&
+            t.type === 'cargo' &&
+            Boolean(t.notes?.toLowerCase().includes('cashea'))
+        );
+        if (hasTag) ids.add(c.id);
+      }
+    }
+    return ids;
+  }, [customers, transactions]);
 
   const filteredCustomers = useMemo(() => {
-    return customers.filter(
-      (c) =>
-        c.name.toLowerCase().includes(search.toLowerCase()) ||
-        c.phone.includes(search)
-    );
-  }, [customers, search]);
+    return customers
+      .filter(
+        (c) =>
+          c.name.toLowerCase().includes(search.toLowerCase()) ||
+          c.phone.includes(search)
+      )
+      .sort((a, b) => {
+        const aCashea = casheaCustomerIds.has(a.id) ? 1 : 0;
+        const bCashea = casheaCustomerIds.has(b.id) ? 1 : 0;
+        return bCashea - aCashea;
+      });
+  }, [customers, search, casheaCustomerIds]);
 
-  const totalStreetDebtUSD = useMemo(() => {
-    return Math.round(customers.reduce((acc, c) => acc + c.currentDebtUSD, 0) * 100) / 100;
-  }, [customers]);
+  const {
+    totalStreetDebtUSD,
+    totalCasheaDebtUSD,
+    totalNormalFiadoDebtUSD,
+    casheaCustomersCount,
+    normalDebtCustomersCount,
+  } = useMemo(() => {
+    let cashea = 0;
+    let normal = 0;
+    let casheaCount = 0;
+    let normalCount = 0;
+
+    for (const c of customers) {
+      if (c.currentDebtUSD > 0) {
+        if (casheaCustomerIds.has(c.id)) {
+          cashea += c.currentDebtUSD;
+          casheaCount += 1;
+        } else {
+          normal += c.currentDebtUSD;
+          normalCount += 1;
+        }
+      }
+    }
+
+    const total = cashea + normal;
+    return {
+      totalStreetDebtUSD: Math.round(total * 100) / 100,
+      totalCasheaDebtUSD: Math.round(cashea * 100) / 100,
+      totalNormalFiadoDebtUSD: Math.round(normal * 100) / 100,
+      casheaCustomersCount: casheaCount,
+      normalDebtCustomersCount: normalCount,
+    };
+  }, [customers, casheaCustomerIds]);
 
   const totalStreetDebtVES = toVES(totalStreetDebtUSD);
+  const totalCasheaDebtVES = toVES(totalCasheaDebtUSD);
+  const totalNormalFiadoDebtVES = toVES(totalNormalFiadoDebtUSD);
 
   const handleCreateCustomer = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
-    addCustomer(newName.trim(), newPhone.trim(), parseFloat(newLimit) || 30);
+    addCustomer(newName.trim(), newPhone.trim(), 0);
     setNewName('');
     setNewPhone('');
-    setNewLimit('30');
     setIsNewCustomerModalOpen(false);
   };
 
@@ -76,7 +127,6 @@ export const CustomersView: React.FC = () => {
     setEditingCustomer(customer);
     setEditName(customer.name);
     setEditPhone(customer.phone);
-    setEditLimit(customer.creditLimitUSD.toString());
   };
 
   const handleSaveEdit = (e: React.FormEvent) => {
@@ -85,7 +135,7 @@ export const CustomersView: React.FC = () => {
     updateCustomer(editingCustomer.id, {
       name: editName.trim(),
       phone: editPhone.trim(),
-      creditLimitUSD: parseFloat(editLimit) || 0,
+      creditLimitUSD: 0,
     });
     setEditingCustomer(null);
   };
@@ -126,29 +176,71 @@ export const CustomersView: React.FC = () => {
       </div>
 
       {/* Street Debt Summary Banner */}
-      <div className="p-4 bg-white border-b border-slate-200 shrink-0">
-        <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-500/10 via-rose-500/5 to-transparent border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-              <DollarSign className="w-6 h-6 font-black" />
+      <div className="p-3 sm:p-4 bg-white border-b border-slate-200 shrink-0">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {/* Total General */}
+          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-rose-500/10 via-rose-500/5 to-transparent border border-rose-200 flex items-center space-x-3">
+            <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+              <DollarSign className="w-5 h-5 font-black" />
             </div>
-            <div>
-              <span className="text-xs font-bold text-rose-700 uppercase tracking-wider block">
-                Total Deuda en la Calle (Por Cobrar)
+            <div className="min-w-0">
+              <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider block">
+                Total Deuda en la Calle
               </span>
-              <div className="flex items-baseline space-x-2">
-                <span className="text-2xl font-black text-rose-600">
+              <div className="flex flex-wrap items-baseline gap-x-1.5">
+                <span className="text-xl font-black text-rose-600">
                   ${totalStreetDebtUSD.toFixed(2)}
                 </span>
-                <span className="text-xs font-bold text-rose-500">
+                <span className="text-[11px] font-bold text-rose-500 truncate">
                   / Bs {totalStreetDebtVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
                 </span>
               </div>
             </div>
           </div>
-          <p className="text-xs text-slate-500 sm:text-right">
-            Deuda protegida de la devaluación. Cada fiado se fija en USD al momento de la venta.
-          </p>
+
+          {/* Cashea */}
+          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-yellow-400/15 via-yellow-300/10 to-transparent border border-yellow-300 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center space-x-1.5">
+                <span className="text-[10px] font-black text-yellow-900 uppercase tracking-wider">
+                  Cashea
+                </span>
+                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-yellow-200 text-yellow-900">
+                  {casheaCustomersCount} {casheaCustomersCount === 1 ? 'cliente' : 'clientes'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-1.5 mt-0.5">
+                <span className="text-xl font-black text-yellow-900">
+                  ${totalCasheaDebtUSD.toFixed(2)}
+                </span>
+                <span className="text-[11px] font-bold text-yellow-800/80 truncate">
+                  / Bs {totalCasheaDebtVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Fiados Normales */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center space-x-1.5">
+                <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                  Fiados Normales
+                </span>
+                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700">
+                  {normalDebtCustomersCount} {normalDebtCustomersCount === 1 ? 'cliente' : 'clientes'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-1.5 mt-0.5">
+                <span className="text-xl font-black text-slate-800">
+                  ${totalNormalFiadoDebtUSD.toFixed(2)}
+                </span>
+                <span className="text-[11px] font-bold text-slate-500 truncate">
+                  / Bs {totalNormalFiadoDebtVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -172,6 +264,7 @@ export const CustomersView: React.FC = () => {
           {filteredCustomers.map((customer) => {
             const hasDebt = customer.currentDebtUSD > 0;
             const hasPositive = customer.positiveBalanceUSD > 0;
+            const hasCashea = casheaCustomerIds.has(customer.id);
             const debtVES = toVES(customer.currentDebtUSD);
 
             return (
@@ -192,6 +285,11 @@ export const CustomersView: React.FC = () => {
                     </div>
 
                     <div className="flex items-center space-x-1 shrink-0">
+                      {hasCashea && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-yellow-100 text-yellow-900 border border-yellow-300">
+                          Cashea
+                        </span>
+                      )}
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
                           hasDebt ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
@@ -242,9 +340,6 @@ export const CustomersView: React.FC = () => {
                       <span className="text-[10px] text-slate-400 font-bold block">Saldo a Favor:</span>
                       <span className="text-base font-black text-brand-emerald-600">
                         ${customer.positiveBalanceUSD.toFixed(2)}
-                      </span>
-                      <span className="text-[10px] text-slate-400 font-semibold block">
-                        Límite: ${customer.creditLimitUSD}
                       </span>
                     </div>
                   </div>
@@ -325,20 +420,6 @@ export const CustomersView: React.FC = () => {
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Límite Máximo de Crédito ($ USD)</label>
-                <input
-                  type="number"
-                  placeholder="30.00"
-                  value={newLimit}
-                  onChange={(e) => setNewLimit(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"
-                />
-                <span className="text-[10px] text-slate-400">
-                  Bloquea automáticamente nuevas ventas a crédito si supera este tope.
-                </span>
-              </div>
-
               <div className="grid grid-cols-2 gap-2 pt-2">
                 <button
                   type="button"
@@ -386,21 +467,6 @@ export const CustomersView: React.FC = () => {
                   onChange={(e) => setEditPhone(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold focus:ring-2 focus:ring-brand-emerald-500 focus:outline-none"
                 />
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Límite Máximo de Crédito ($ USD)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={editLimit}
-                  onChange={(e) => setEditLimit(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold focus:ring-2 focus:ring-brand-emerald-500 focus:outline-none"
-                />
-                <span className="text-[10px] text-slate-400">
-                  Bloquea automáticamente nuevas ventas a crédito si supera este tope.
-                </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2 pt-2">

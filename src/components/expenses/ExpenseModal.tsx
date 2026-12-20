@@ -12,7 +12,8 @@ import {
   Package, 
   Wrench, 
   HelpCircle,
-  Plus
+  Plus,
+  Fingerprint
 } from 'lucide-react';
 import { ExpenseCategory } from '../../types';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -51,7 +52,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ isOpen, onClose, onE
   const [description, setDescription] = useState<string>('');
   const [currencyMode, setCurrencyMode] = useState<'USD' | 'VES'>('USD');
   const [amountInput, setAmountInput] = useState<string>('');
-  const [paymentMethod, setPaymentMethod] = useState<'usd_cash' | 'ves_cash' | 'pago_movil' | 'punto_venta'>('usd_cash');
+  const [paymentMethod, setPaymentMethod] = useState<'usd_cash' | 'ves_cash' | 'pago_movil' | 'punto_venta' | 'biopago'>('usd_cash');
   const [notes, setNotes] = useState<string>('');
 
   if (!isOpen) return null;
@@ -300,6 +301,24 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ isOpen, onClose, onE
                 <div>
                   <span className="font-bold text-xs block">Tarjeta / Punto</span>
                   <span className="text-[10px] text-slate-400">Débito del negocio</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('biopago')}
+                className={`p-3 rounded-xl border flex items-center space-x-2.5 text-left transition sm:col-span-2 ${
+                  paymentMethod === 'biopago'
+                    ? 'border-cyan-500 bg-cyan-50/60 ring-1 ring-cyan-500 text-cyan-900'
+                    : 'border-slate-200 bg-slate-50/40 hover:bg-slate-100 text-slate-700'
+                }`}
+              >
+                <div className="w-8 h-8 rounded-lg bg-cyan-100 flex items-center justify-center text-cyan-700 shrink-0">
+                  <Fingerprint className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="font-bold text-xs block">BioPago (Bs)</span>
+                  <span className="text-[10px] text-slate-400">Sistema biométrico BDV</span>
                 </div>
               </button>
             </div>
