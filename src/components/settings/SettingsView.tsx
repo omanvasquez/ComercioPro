@@ -611,7 +611,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAbout, onOpenS
                 <div className="flex items-center space-x-2">
                   <span className="font-bold text-sm text-slate-900">Acerca de ComercioPro</span>
                   <span className="text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.2 rounded-full">
-                    v1.0
+                    v2.0
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">

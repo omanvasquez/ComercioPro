@@ -1,9 +1,10 @@
-# 🏪 ComercioPro — Sistema POS, Control de Fiados e Inventario en la Nube
+# 🏪 ComercioPro v2.0 — Sistema POS, Fiados, Cashea, Proveedores e Inventario en la Nube
 
 <div align="center">
   <img src="logo.png" alt="ComercioPro Logo" width="120" style="border-radius: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); margin-bottom: 12px;" />
   <br />
 
+  [![Version](https://img.shields.io/badge/Version-2.0.0-F59E0B?style=for-the-badge)](https://comerciopro-app.web.app)
   [![React 18](https://img.shields.io/badge/React-18.3-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
   [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
   [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
@@ -12,9 +13,9 @@
   [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
   <p align="center">
-    <strong>SaaS de Punto de Venta (POS), Control de Fiados en USD, Inventario Multirubro y Arqueo Diario Multimoneda.</strong>
+    <strong>SaaS de Punto de Venta (POS), Fiados y Cashea en USD, Proveedores y Compras, Inventario Multirubro y Reportes PDF/CSV.</strong>
     <br />
-    Diseñado especialmente para bodegas, abastos, ferreterías, repuestos, papelerías y comercios de mostrador en Latinoamérica.
+    Diseñado para negocios de mostrador multirubro en Latinoamérica: abastos, tiendas, ferreterías, repuestos, papelerías, ropa, cosméticos y servicios.
   </p>
 
   <p align="center">
@@ -26,81 +27,69 @@
 
 ## 🎯 ¿Qué es ComercioPro?
 
-En las economías bimonetarias (como Venezuela), los comerciantes enfrentan desafíos diarios que los puntos de venta tradicionales no resuelven:
-1. **Cobros Fraccionados Multimoneda:** Un cliente paga parte en efectivo $, parte en Pago Móvil, parte en punto de venta y el resto lo deja fiado.
-2. **Devaluación de Deudas:** Si fías en bolívares, cuando te pagan ya el dinero no alcanza para reponer la mercancía.
-3. **Cierre de Caja Enredado:** Cuadrar al final de la tarde la gaveta de efectivo en dólares, la de bolívares y las cuentas bancarias es un dolor de cabeza.
-4. **Dependencia del Internet:** Si se cae la luz o falla la conexión, el negocio no puede detenerse.
-5. **Cero Hardware Costoso:** Sin necesidad de comprar computadoras industriales ni impresoras fiscales costosas; funciona en cualquier teléfono, tablet o PC y emite recibos por WhatsApp.
-
-**ComercioPro** soluciona todo esto en una interfaz rápida, táctil e intuitiva donde **cada venta se procesa en menos de 10 segundos**.
+En economías bimonetarias (como Venezuela), los comerciantes enfrentan desafíos diarios que los sistemas tradicionales no resuelven:
+1. **Cobros Mixtos Multimoneda:** Un cliente combina Efectivo `$`, Efectivo `Bs`, Pago Móvil, Punto de Venta, **BioPago**, **Cashea** o **Fiado** en un mismo ticket.
+2. **Devaluación de Deudas:** Las cuentas por cobrar se fijan estrictamente en **USD** y se calculan en bolívares a la tasa del día.
+3. **Cierre de Caja y Auditoría:** Arqueo claro por canal, con detalle de qué tickets, productos, abonos y gastos movieron cada método.
+4. **Dependencia del Internet:** Persistencia offline-first con IndexedDB + caché local para seguir vendiendo sin conexión.
+5. **Cero Hardware Costoso:** Funciona en teléfono, tablet o PC (PWA + Android TWA), con lector de código de barras, impresión térmica y comprobantes por WhatsApp/PDF.
 
 ---
 
-## 🚀 Módulos y Funcionalidades Destacadas
+## ✨ Novedades destacadas en ComercioPro v2.0
 
-### ⚡ 1. Punto de Venta (Caja Rápida)
-* **Buscador Predictivo:** Búsqueda instantánea por nombre de producto o código de barras (lector USB o cámara).
-* **Desglose de Pago Mixto:** Divide un mismo ticket entre **Efectivo USD ($)**, **Efectivo Bolívares (Bs)**, **Pago Móvil**, **Punto de Venta** y **Fiado ($)**.
-* **Atajos de 1 Toque:** Botones rápidos como *"Exacto en USD"*, *"Exacto en Bs"*, *"Exacto Pago Móvil"* o *"Todo Fiado"*.
-* **Ajuste de Precios al Vuelo:** Permite aplicar rebajas, redondeos o precios especiales al momento sin alterar el catálogo maestro.
-* **Vueltos Inteligentes:** Opción de entregar el vuelto en físico o **abonarlo como Saldo a Favor (Crédito Positivo)** en la cuenta del cliente para futuras compras.
-* **Tickets por WhatsApp:** Envío de comprobante de compra preformateado directo al WhatsApp del comprador sin gastar papel.
-
----
-
-### 👥 2. Gestión de Cajeros y Permisos por Roles (Dueño vs. Cajero)
-* **Acceso Seguro vía Google Auth:** El dueño autoriza cajeros ingresando su correo Gmail desde la configuración. El cajero entra con su cuenta de Google sin contraseñas locales que olvidar ni riesgos.
-* **Revocación Inmediata:** Si un empleado deja el negocio, el dueño revoca su acceso con un clic y pierde entrada al instante.
-* **Permisos Segregados para Cajeros:**
-  * ✅ **Punto de Venta (Caja):** Facturar, cobrar y emitir tickets.
-  * ✅ **Clientes & Fiados:** Consultar cuánto debe un cliente, revisar su historial y **procesar abonos** (que ingresan automáticamente al cuadre de su turno).
-  * ✅ **Cierre del Día:** Ver el arqueo del día en curso para entregar su turno cuadrado.
-  * ❌ **Oculto y Bloqueado:** No pueden ver métricas semanales/mensuales, ni ganancias del negocio, ni editar precios, ni alterar inventario, ni borrar clientes ni eliminar ventas.
+* **📄 Reportes PDF reales (Diario, Semanal y Mensual):** Generación bajo demanda con `jsPDF` + `jspdf-autotable` (descarga directa en PC y menú nativo **Web Share API** en móvil). El **Cierre Diario** incluye el detalle completo de productos, gastos, mermas, fiados/Cashea y tickets; el **Semanal y Mensual** están estructurados en texto seleccionable listos para subir y analizar en **IA** (ChatGPT, Gemini, Claude), incluyendo alertas de stock bajo e inventario en el mensual.
+* **📊 Exportación CSV / Excel (BOM UTF-8):** Botón `CSV` en **Inventario** y en reportes **Diario, Semanal y Mensual** compatible con Excel, Google Sheets y análisis de datos.
+* **➕ Artículo Libre en Ticket de Compra (`+ Libre`):** Agrega productos temporales, combos o servicios fuera de inventario **dentro del mismo ticket** que artículos del inventario, sin descontar stock y con campo de costo opcional para calcular ganancia real.
+* **🧬 BioPago (BDV) integrado end-to-end:** Disponible en caja, abonos de fiados, gastos de caja, arqueos diario/semanal/mensual, ticket impreso, WhatsApp y PDF.
+* **🛍️ Cashea unificado con Fiados:** Selector **`Fiado | Cashea`** dentro de un mismo método compacto en caja, etiqueta amarilla **`CASHEA`**, clientes Cashea ordenados de primero en la lista y banner superior con desglose separado entre **Total Deuda en la Calle**, **Cashea** y **Fiados Normales**.
+* **⚡ Ventana de Cobro Compacta (`CheckoutModal`):** 2 columnas en PC / 1 columna compacta en móvil, sin duplicar botones, con botón inteligente **`Todo` / `Resto`** en cada canal para pagos mixtos en segundos.
+* **🚚 Módulo de Proveedores y Compras:** Directorio de proveedores con botón directo de WhatsApp, registro de facturas (**por unidad o bulto**) que **actualizan stock y costo automáticamente**, alerta de margen bajo (`< 15%`) con ajuste rápido de PVP, compras a crédito con fechas límite (`Vencida` / `Por vencer`), abonos parciales y checkbox opcional para descontar de la gaveta del día sin duplicar costos contables.
+* **📅 Selector de Fecha en Cierre Diario:** El dueño puede consultar cierres de días pasados (`‹`, calendario, `›`, `Ayer`, `Volver a Hoy`) y descargar su PDF con la fecha exacta.
+* **🔍 Desplegables con productos por método de pago:** En el Arqueo Diario, al tocar cualquier método (`Efectivo $`, `Efectivo Bs`, `Pago Móvil`, `Punto`, `BioPago`, `Fiados`) se despliegan los tickets con sus productos, pagos mixtos, abonos y gastos.
+* **📒 Fiados sin límite y con detalle de ticket:** Eliminado el tope rígido de crédito en fiados; cada cargo vinculado en el historial despliega el detalle completo del ticket y cada abono muestra sus métodos de pago.
+* **🔒 Seguridad, privacidad de cajero y rendimiento:**
+  * Reglas `firestore.rules` endurecidas (alta siempre en `pendiente`, protección de `status`/`trialEndsAt`/`ownerEmail`, y borrado restringido solo a dueño/superadmin).
+  * El rol **Cajero** ya no ve costos, ganancia bruta/neta ni margen % en la pantalla de cierre, ni en PDF, WhatsApp o CSV.
+  * Numeración de tickets correlativa segura y eliminación de resubida automática de `localStorage` para evitar datos fantasma.
+  * `React.lazy` + `<Suspense>` en vistas secundarias (bundle inicial más ligero) y datos precargados neutros multirubro.
+  * Detalle de temporada automático (`SeasonalBadge`: gorrito de Santa y saludo de Navidad/Año Nuevo del 1 dic al 2 ene, se desactiva solo).
 
 ---
 
-### 🔄 3. Devoluciones Inteligentes y Corrección de Ventas
-* **Anulación Individual con Retorno de Stock:** El dueño puede anular un ticket específico con un clic. El sistema:
-  * Devuelve automáticamente las unidades vendidas al stock del inventario.
-  * Si la venta fue a crédito, anula el fiado en la cuenta del cliente.
-  * Descuenta el monto cobrado de la gaveta del día y recalcula todos los reportes de inmediato sin tocar el resto de las ventas.
-* **Botón "Corregir en Caja":** Anula el ticket erróneo devolviendo el stock y **carga los mismos productos de inmediato al carrito de la caja**, permitiendo cambiar el método de pago, cantidades o artículos en 3 segundos.
+## 🚀 Módulos del Sistema
 
----
+### 1. Punto de Venta (Caja Rápida)
+* Buscador predictivo por nombre o código de barras (lector USB).
+* **Cobro Rápido** independiente y botón **`+ Libre`** dentro del **Ticket de Compra** para mezclar artículos fuera de inventario con productos del catálogo.
+* **Cobro Mixto Compacto:** Efectivo `$`, Efectivo `Bs`, Pago Móvil, Punto de Venta, **BioPago**, **Fiado** y **Cashea**, con atajo inteligente **`Todo` / `Resto`**.
+* Ajuste de precios al vuelo, vueltos en físico o como **Saldo a Favor**, **Impresión Térmica** y envío por **WhatsApp**.
 
-### 📒 4. Micro-Ledger de Clientes y Fiados Protegidos en USD
-* **Regla de Oro Antidevaluación:** Toda deuda por fiado se fija y consolida estrictamente en **USD**, mostrándole al cliente su equivalente en bolívares a la tasa del día.
-* **Historial Inmutable:** Cada cargo y abono queda grabado con fecha, hora, monto y nombre del cajero que lo recibió.
-* **Tope de Crédito Configurable:** Límite máximo de crédito por cliente que previene automáticamente ventas a morosos.
-* **Cobranza por WhatsApp:** Botón rápido para enviar al cliente su estado de cuenta actualizado con su saldo pendiente con un toque.
+### 2. Inventario & Precios
+* Doble anclaje (`USD` o `VES` fijo), soporte de decimales (`kg`, `litro`, etc.), despiece de bultos, descuentos opcionales y control de mermas/consumo propio.
+* Barra de búsqueda a ancho completo arriba de las categorías, orden por menor/mayor stock y exportación **`CSV`**.
+* Acceso rápido a **Proveedores** en móvil desde la cabecera de Inventario.
 
----
+### 3. Proveedores y Compras *(solo Dueño)*
+* En PC en el menú lateral (`Proveedores` con badge `Nuevo` o contador de facturas vencidas); en móvil dentro de Inventario.
+* Registro de facturas por unidad o bulto con actualización automática de stock y `costUSD`, alerta de margen bajo, fechas límite de pago, abonos parciales, directorio con WhatsApp y gasto de caja **opcional**.
 
-### 📦 5. Inventario Multirubro, Despiece de Bultos y Mermas
-* **Doble Anclaje de Precios:** Configuración de productos con precio base en USD (ej. víveres importados) o en Bs (ej. menudeo local).
-* **Venta a Granel y Fracciones:** Soporte nativo para decimales (ej. `0.250 kg` de queso, `1.5 m` de cable, etc.).
-* **Despiece de Bultos a Detal:** Convierte compras en bultos o cajas (ej. bulto de harina de 20 unidades) en unidades sueltas, recalculando el costo unitario al instante.
-* **Control de Mermas:** Registro de salidas por consumo personal/familiar, averías o vencimientos para mantener el inventario siempre cuadrado.
+### 4. Clientes, Fiados y Cashea
+* Deudas congeladas en **USD** sin límite rígido, con etiqueta amarilla **`CASHEA`** y ordenamiento prioritario.
+* Resumen superior desglosado: **Total Deuda en la Calle**, **Cashea** y **Fiados Normales**.
+* Historial inmutable con **detalle desplegable de cada ticket** fiado y métodos de pago en cada abono.
 
----
+### 5. Informes, Cierre Diario y Exportación
+* **Cierre Diario** con selector de fecha histórica (solo dueño), arqueo por canal con desplegables de tickets y productos, y anulación/corrección de tickets (`Corregir en Caja`).
+* **Reportes PDF reales** (Diario detallado, Semanal y Mensual optimizados para análisis con IA) y **CSV/Excel** en las 3 pestañas, más envío rápido por WhatsApp.
 
-### 📊 6. Cierre de Caja y Arqueo Multimoneda
-* **Arqueo de Gaveta en Tiempo Real:** Desglose exacto de cuánto dinero debe haber en:
-  * Efectivo Dólares ($)
-  * Efectivo Bolívares (Bs)
-  * Pago Móvil (Bs)
-  * Punto de Venta / Bancos (Bs)
-  * Fiados emitidos y abonos cobrados en el turno.
-* **Cálculo de Ganancia Real:** Rentabilidad bruta y neta basada en el costo de reposición snapshot de cada producto al momento de venderlo.
-* **Métricas Semanales y Mensuales:** Gráficos de tendencias, rotación de mercancía y productos estrella para la toma de decisiones del dueño.
+### 6. Gestión de Cajeros y Roles
+* Acceso con Google Auth; el dueño autoriza/revoca cajeros por correo Gmail.
+* El cajero accede únicamente a **Caja**, **Clientes & Fiados** y **Cierre del Día** (sin ver costos, ganancias, márgenes, histórico de días anteriores, inventario ni proveedores).
 
----
-
-### 📶 7. Arquitectura Offline-First (Funciona sin Internet)
-* **Persistencia Local Dual:** Toda la base de datos opera localmente mediante IndexedDB y caché estructurada. Si el comercio se queda sin internet o sin luz, puede seguir cobrando y vendiendo.
-* **Sincronización Automática:** En cuanto el dispositivo recupera conexión, los tickets, abonos y movimientos se sincronizan en la nube de Firebase Firestore en segundo plano.
-* **PWA Instalable:** Se instala como aplicación nativa en Windows, Mac, Linux, Android e iOS a pantalla completa.
+### 7. Arquitectura Offline-First (PWA + Android TWA)
+* IndexedDB multi-pestaña + caché local + precache Workbox (incluyendo módulos PDF y CSV bajo demanda).
+* Instalable en Windows, Mac, Linux, Android e iOS.
 
 ---
 
@@ -108,13 +97,14 @@ En las economías bimonetarias (como Venezuela), los comerciantes enfrentan desa
 
 | Capa | Herramienta | Utilidad |
 |---|---|---|
-| **Frontend** | [React 18](https://react.dev/) + [Vite 5](https://vitejs.dev/) | SPA reactiva de alta velocidad y compilación ultra optimizada |
-| **Lenguaje** | [TypeScript 5.6](https://www.typescriptlang.org/) | Tipado estático estricto para proteger cálculos contables y transacciones |
-| **Estilizado** | [Tailwind CSS 3.4](https://tailwindcss.com/) | Diseño moderno, ergonómico y adaptable a pantallas táctiles y escritorio |
-| **Iconos** | [Lucide React](https://lucide.dev/) | Iconografía limpia, consistente y ligera |
-| **PWA & Offline** | [Vite Plugin PWA](https://vite-pwa-org.netlify.app/) + Workbox | Service Worker, instalación en pantalla de inicio y persistencia local |
-| **Backend & Cloud** | [Firebase 10](https://firebase.google.com/) | Firebase Authentication, Cloud Firestore y Hosting CDN |
-| **Moneda & Tasas** | [DolarAPI](https://dolarapi.com/) | Consulta automática de tasas BCV, Euro y USDT con override manual |
+| **Frontend** | [React 18](https://react.dev/) + [Vite 5](https://vitejs.dev/) | SPA reactiva con code-splitting (`React.lazy`) |
+| **Lenguaje** | [TypeScript 5.6](https://www.typescriptlang.org/) | Tipado estático para proteger cálculos y flujos |
+| **Estilizado** | [Tailwind CSS 3.4](https://tailwindcss.com/) | Interfaz adaptable a PC, tablet y teléfono |
+| **Iconos** | [Lucide React](https://lucide.dev/) | Iconografía consistente y ligera |
+| **Reportes PDF / CSV** | [jsPDF](https://github.com/parallax/jsPDF) + [jspdf-autotable](https://github.com/simonbengtsson/jsPDF-AutoTable) | PDFs descargables/compartibles (lazy) y CSV con BOM UTF-8 |
+| **PWA & Offline** | [Vite Plugin PWA](https://vite-pwa-org.netlify.app/) + Workbox | Service Worker, instalación nativa y soporte offline |
+| **Backend & Cloud** | [Firebase 10](https://firebase.google.com/) | Auth, Cloud Firestore (offline cache), Hosting CDN y Security Rules |
+| **Moneda & Tasas** | [DolarAPI](https://dolarapi.com/) | Tasas BCV, Euro y USDT con override manual |
 
 ---
 
@@ -122,36 +112,44 @@ En las economías bimonetarias (como Venezuela), los comerciantes enfrentan desa
 
 ```text
 ComercioPro/
-├── firestore.rules             # Reglas de seguridad multitenant y acceso para cajeros
-├── firestore.indexes.json      # Índices compuestos de Firestore
-├── public/                     # Manifiesto PWA, iconos y assets públicos
+├── firestore.rules               # Reglas multitenant y permisos estrictos por rol
+├── firestore.indexes.json        # Índices compuestos de Firestore
+├── public/                       # Manifiesto PWA, iconos y assets públicos
 ├── src/
 │   ├── components/
-│   │   ├── auth/               # Login por Google, Registro y Modo Demo
-│   │   ├── common/             # Header con tasa, Sidebar, BottomNav móvil y modales
-│   │   ├── customers/          # Directorio de fiados, modal de abonos y estados de cuenta
-│   │   ├── expenses/           # Salidas de caja y gastos operativos del día
-│   │   ├── inventory/          # Catálogo, precios, despiece de bultos y mermas
-│   │   ├── pos/                # Punto de venta, cobro mixto y carrito
-│   │   ├── reports/            # Arqueo diario, métricas, anulación y corrección de ventas
-│   │   ├── settings/           # Configuración del negocio y gestión de cajeros
-│   │   └── superadmin/         # Panel de control del sistema
+│   │   ├── about/                # Modal Acerca de ComercioPro (v2.0)
+│   │   ├── auth/                 # Login por Google, Registro y Modo Demo
+│   │   ├── common/               # Header, Sidebar, BottomNav, SeasonalBadge y modales
+│   │   ├── customers/            # Directorio de fiados/Cashea, abonos e historial con tickets
+│   │   ├── expenses/             # Salidas de caja y gastos operativos por canal
+│   │   ├── inventory/            # Catálogo, bultos, mermas, búsqueda superior y CSV
+│   │   ├── pos/                  # POS, CheckoutModal compacto, QuickSale y CustomItemModal
+│   │   ├── reports/              # Cierre con selector de fecha, desplegables, PDF/CSV/WhatsApp
+│   │   ├── settings/             # Configuración del negocio y gestión de cajeros
+│   │   ├── superadmin/           # Panel de control del sistema
+│   │   └── suppliers/            # Proveedores, compras por unidad/bulto y cuentas por pagar
 │   ├── context/
-│   │   ├── AuthContext.tsx     # Autenticación, tenants, roles (Dueño/Cajero)
-│   │   ├── CartContext.tsx     # Gestión de carrito y carga de tickets a corregir
-│   │   ├── CurrencyContext.tsx # Tasa de cambio BCV y modo override manual
-│   │   ├── CustomersContext.tsx# Ledger inmutable de fiados y reversión de cargos
-│   │   ├── ExpensesContext.tsx # Flujo de gastos operativos
-│   │   ├── InventoryContext.tsx# Stock, despiece, costos y doble anclaje
-│   │   └── ReportsContext.tsx  # Ventas, arqueo reactivo y anulación de tickets
+│   │   ├── AuthContext.tsx       # Autenticación, tenants y roles (Dueño/Cajero)
+│   │   ├── CartContext.tsx       # Gestión de carrito y corrección de tickets
+│   │   ├── CurrencyContext.tsx   # Tasa de cambio BCV y modo override manual
+│   │   ├── CustomersContext.tsx  # Ledger de fiados/Cashea sin límite rígido
+│   │   ├── ExpensesContext.tsx   # Gastos operativos por método (incluye BioPago)
+│   │   ├── InventoryContext.tsx  # Stock, bultos, costos y doble anclaje
+│   │   ├── ReportsContext.tsx    # Ventas, numeración correlativa y arqueos reactivos
+│   │   └── SuppliersContext.tsx  # Proveedores, compras, abonos parciales y actualización de stock
 │   ├── services/
-│   │   ├── firebase.ts         # Inicialización de Firebase SDK
-│   │   ├── localDatabase.ts    # Motor de base de datos local (Offline-First)
-│   │   └── whatsapp.ts         # Generador de recibos y reportes para WhatsApp
-│   ├── types/                  # Definiciones de TypeScript e interfaces
-│   ├── App.tsx                 # Enrutador principal y control de navegación por roles
-│   └── main.tsx                # Entrada de la app y registro del Service Worker
-└── vite.config.ts              # Configuración de empaquetado y PWA
+│   │   ├── csvExport.ts          # Exportación CSV/Excel (BOM UTF-8)
+│   │   ├── dailyClosingPdf.ts    # Generador PDF detallado del Cierre Diario
+│   │   ├── dolarApi.ts           # Consulta de tasas de cambio
+│   │   ├── firebase.ts           # Inicialización Firebase Auth + Firestore IndexedDB
+│   │   ├── localDatabase.ts      # Caché local y datos de ejemplo multirubro
+│   │   ├── periodReportPdf.ts    # Generador PDF Semanal y Mensual (listo para IA)
+│   │   ├── ticketPrinter.ts      # Impresión térmica de tickets
+│   │   └── whatsapp.ts           # Recibos y reportes formateados para WhatsApp
+│   ├── types/                    # Definiciones de TypeScript e interfaces
+│   ├── App.tsx                   # Enrutamiento principal con React.lazy y roles
+│   └── main.tsx                  # Entrada de la app y registro del Service Worker
+└── vite.config.ts                # Configuración de empaquetado y PWA
 ```
 
 ---
@@ -164,24 +162,28 @@ ComercioPro/
    cd ComercioPro
    ```
 
-2. **Instalar dependencias:**
+2. **Configurar variables de entorno:**
+   Copia `.env.example` a `.env` y completa tus credenciales de Firebase Web.
+
+3. **Instalar dependencias:**
    ```bash
    npm install
    ```
 
-3. **Iniciar en modo desarrollo:**
+4. **Iniciar en modo desarrollo:**
    ```bash
    npm run dev
    ```
 
-4. **Compilar para producción:**
+5. **Compilar para producción:**
    ```bash
    npm run build
    ```
 
-5. **Desplegar a Firebase:**
+6. **Desplegar a Firebase:**
    ```bash
-   firebase deploy
+   firebase deploy --only hosting
+   firebase deploy --only firestore:rules
    ```
 
 ---

@@ -6,6 +6,7 @@ import { CartProvider } from './context/CartContext';
 import { CustomersProvider } from './context/CustomersContext';
 import { ExpensesProvider } from './context/ExpensesContext';
 import { ReportsProvider } from './context/ReportsContext';
+import { SuppliersProvider } from './context/SuppliersContext';
 
 import { Header } from './components/common/Header';
 import { Sidebar } from './components/common/Sidebar';
@@ -23,6 +24,9 @@ import { InstallAppModal } from './components/common/InstallAppModal';
 // Carga bajo demanda de vistas secundarias para mejorar el arranque en móviles
 const InventoryView = lazy(() =>
   import('./components/inventory/InventoryView').then((m) => ({ default: m.InventoryView }))
+);
+const SuppliersView = lazy(() =>
+  import('./components/suppliers/SuppliersView').then((m) => ({ default: m.SuppliersView }))
 );
 const CustomersView = lazy(() =>
   import('./components/customers/CustomersView').then((m) => ({ default: m.CustomersView }))
@@ -139,7 +143,10 @@ const AppContent: React.FC = () => {
             }
           >
             {activeTab === 'pos' && <POSView />}
-            {activeTab === 'inventory' && <InventoryView />}
+            {activeTab === 'inventory' && (
+              <InventoryView onOpenSuppliers={() => setActiveTab('suppliers')} />
+            )}
+            {activeTab === 'suppliers' && <SuppliersView />}
             {activeTab === 'customers' && <CustomersView />}
             {activeTab === 'reports' && <ReportsView onNavigateToPos={() => setActiveTab('pos')} />}
             {activeTab === 'settings' && (
@@ -180,9 +187,11 @@ export function App() {
           <CartProvider>
             <CustomersProvider>
               <ExpensesProvider>
-                <ReportsProvider>
-                  <AppContent />
-                </ReportsProvider>
+                <SuppliersProvider>
+                  <ReportsProvider>
+                    <AppContent />
+                  </ReportsProvider>
+                </SuppliersProvider>
               </ExpensesProvider>
             </CustomersProvider>
           </CartProvider>

@@ -38,7 +38,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
             <div>
               <h2 className="text-xl font-black tracking-tight">ComercioPro</h2>
               <p className="text-xs text-amber-400 font-semibold uppercase tracking-wider">
-                Versión 1.0 • Gestión Comercial
+                Versión 2.0 • Gestión Comercial
               </p>
             </div>
           </div>
@@ -58,7 +58,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
             <p className="flex items-start space-x-2">
               <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
               <span>
-                <strong>ComercioPro</strong> es una solución de gestión comercial modular multirubro diseñada para optimizar negocios de mostrador mediante control de inventario con doble anclaje (USD/Bs), punto de venta offline-first y registro de fiados.
+                <strong>ComercioPro</strong> es una solución de gestión comercial modular multirubro diseñada para negocios de mostrador: inventario con doble anclaje (USD/Bs), punto de venta offline-first, BioPago, Cashea, fiados, proveedores y compras, y reportes detallados en PDF y CSV.
               </span>
             </p>
           </div>

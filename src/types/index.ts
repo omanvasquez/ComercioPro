@@ -158,6 +158,9 @@ export interface PurchaseOrder {
   dueDate?: number; // Fecha promesa de pago
   status: 'pagado' | 'pendiente';
   totalUSD: number;
+  paidUSD?: number; // Monto abonado hasta ahora (para pagos parciales)
+  paidAt?: number;  // Fecha en que se completó el pago
+  invoiceRef?: string; // Número de factura o nota de entrega opcional
   notes?: string;
   items: {
     productId: string;
@@ -166,6 +169,7 @@ export interface PurchaseOrder {
     unitCostUSD: number;
     isBulto?: boolean;
     unitsPerBulto?: number;
+    newPriceUSD?: number; // Nuevo precio de venta opcional si cambió el margen
   }[];
 }
 

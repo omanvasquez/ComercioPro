@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useAuth } from '../../context/AuthContext';
+import { SantaHat } from './SeasonalBadge';
 
 interface HeaderProps {
   onOpenAbout?: () => void;
@@ -63,14 +64,15 @@ export const Header: React.FC<HeaderProps> = ({
         
         {/* Brand & Store Name */}
         <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center shadow-md shadow-slate-950/20 shrink-0">
+          <div className="relative w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center shadow-md shadow-slate-950/20 shrink-0">
+            <SantaHat className="absolute -top-2.5 -left-2 w-7 h-5 -rotate-12 drop-shadow-sm" />
             <img src="/logo.png" alt="ComercioPro" className="w-full h-full object-contain" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
               <span className="font-black text-lg tracking-tight text-white">ComercioPro</span>
               <span className="hidden sm:inline-block text-[10px] uppercase font-bold tracking-widest bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full border border-amber-500/30">
-                v1.0
+                v2.0
               </span>
               {isCashier && (
                 <span className="text-[10px] font-bold bg-blue-500/20 text-blue-400 px-2 py-0.5 rounded-full border border-blue-500/30">

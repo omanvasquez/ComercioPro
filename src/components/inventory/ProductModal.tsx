@@ -108,7 +108,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             <input
               type="text"
               required
-              placeholder="Ej. Harina PAN 1kg, Queso Llanero..."
+              placeholder="Ej. Producto, Repuesto, Prenda, Servicio..."
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:ring-2 focus:ring-brand-emerald-500 focus:outline-none"

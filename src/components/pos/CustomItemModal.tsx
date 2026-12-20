@@ -113,7 +113,7 @@ export const CustomItemModal: React.FC<CustomItemModalProps> = ({
             <input
               ref={nameInputRef}
               type="text"
-              placeholder="Ej. Combo Navideño, Hallaca, Varios..."
+              placeholder="Ej. Combo del día, Servicio, Encargo..."
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-emerald-500 focus:bg-white transition"

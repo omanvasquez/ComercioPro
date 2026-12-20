@@ -16,7 +16,8 @@ import {
   ArrowDown,
   Eye,
   EyeOff,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Truck
 } from 'lucide-react';
 import { Product } from '../../types';
 import { useInventory } from '../../context/InventoryContext';
@@ -28,7 +29,11 @@ import { BulkUnpackModal } from './BulkUnpackModal';
 import { WasteModal } from './WasteModal';
 import { CategoryManagerModal } from './CategoryManagerModal';
 
-export const InventoryView: React.FC = () => {
+interface InventoryViewProps {
+  onOpenSuppliers?: () => void;
+}
+
+export const InventoryView: React.FC<InventoryViewProps> = ({ onOpenSuppliers }) => {
   const { 
     products, 
     categories: customCategories,
@@ -178,6 +183,18 @@ export const InventoryView: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {onOpenSuppliers && (
+            <button
+              type="button"
+              onClick={onOpenSuppliers}
+              className="md:hidden px-3.5 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs flex items-center space-x-1.5 shadow-xs transition"
+              title="Abrir módulo de Proveedores y Compras"
+            >
+              <Truck className="w-4 h-4 text-amber-700" />
+              <span>Proveedores</span>
+            </button>
+          )}
 
           <button
             type="button"

@@ -3,7 +3,7 @@ import { ShoppingCart, Package, Users, BarChart3, Settings } from 'lucide-react'
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 
-export type TabType = 'pos' | 'inventory' | 'customers' | 'reports' | 'settings';
+export type TabType = 'pos' | 'inventory' | 'suppliers' | 'customers' | 'reports' | 'settings';
 
 interface BottomNavProps {
   activeTab: TabType;

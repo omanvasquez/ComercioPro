@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { openWhatsAppLink } from '../../services/whatsapp';
+import { SantaHat, SeasonalNote } from '../common/SeasonalBadge';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { InstallAppModal } from '../common/InstallAppModal';
 
@@ -73,13 +74,19 @@ const LoginPortal: React.FC = () => {
       {/* Top Bar */}
       <header className="px-6 py-5 flex items-center justify-between border-b border-slate-800/80 bg-slate-900/50 backdrop-blur-md">
         <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-2xl bg-white p-1.5 flex items-center justify-center shadow-lg shadow-slate-950/20 shrink-0">
+          <div className="relative w-10 h-10 rounded-2xl bg-white p-1.5 flex items-center justify-center shadow-lg shadow-slate-950/20 shrink-0">
+            <SantaHat className="absolute -top-2.5 -left-2 w-7 h-5 -rotate-12 drop-shadow-sm" />
             <img src="/logo.png" alt="ComercioPro" className="w-full h-full object-contain" />
           </div>
-          <div>
-            <span className="text-lg font-black tracking-tight text-white">ComercioPro</span>
-            <span className="text-[10px] ml-2 font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              v1.0
+          <div className="flex flex-wrap items-center gap-2">
+            <div>
+              <span className="text-lg font-black tracking-tight text-white">ComercioPro</span>
+              <span className="text-[10px] ml-2 font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                v2.0
+              </span>
+            </div>
+            <span className="hidden sm:inline-flex">
+              <SeasonalNote variant="pill" />
             </span>
           </div>
         </div>
