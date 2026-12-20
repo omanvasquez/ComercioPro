@@ -59,14 +59,9 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           cloudCustomers.sort((a, b) => a.name.localeCompare(b.name));
           setCustomers(cloudCustomers);
           dbInit.saveCustomers(cloudCustomers);
-        } else {
-          // Si Firestore está vacío (primer uso), respaldar clientes iniciales
-          const local = dbInit.getCustomers();
-          if (local && local.length > 0) {
-            local.forEach((c) => {
-              setDoc(doc(db, 'tenants', tenant.id, 'customers', c.id), c).catch(() => {});
-            });
-          }
+        } else if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
+          setCustomers([]);
+          dbInit.saveCustomers([]);
         }
       },
       (err) => {
@@ -87,13 +82,9 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           cloudTx.sort((a, b) => b.timestamp - a.timestamp);
           setTransactions(cloudTx);
           dbInit.saveTransactions(cloudTx);
-        } else {
-          const localTx = dbInit.getTransactions();
-          if (localTx && localTx.length > 0) {
-            localTx.forEach((tx) => {
-              setDoc(doc(db, 'tenants', tenant.id, 'transactions', tx.id), tx).catch(() => {});
-            });
-          }
+        } else if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
+          setTransactions([]);
+          dbInit.saveTransactions([]);
         }
       },
       (err) => {

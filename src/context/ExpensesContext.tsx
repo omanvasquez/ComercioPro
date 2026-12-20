@@ -52,14 +52,9 @@ export const ExpensesProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           cloudExpenses.sort((a, b) => b.timestamp - a.timestamp);
           setExpenses(cloudExpenses);
           dbInit.saveExpenses(cloudExpenses);
-        } else {
-          // Si Firestore está vacío (primer uso), respaldar gastos locales
-          const local = dbInit.getExpenses();
-          if (local && local.length > 0) {
-            local.forEach((e) => {
-              setDoc(doc(db, 'tenants', tenant.id, 'expenses', e.id), e).catch(() => {});
-            });
-          }
+        } else if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
+          setExpenses([]);
+          dbInit.saveExpenses([]);
         }
       },
       (err) => {

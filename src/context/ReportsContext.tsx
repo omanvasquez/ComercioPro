@@ -124,14 +124,10 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
           cloudSales.sort((a, b) => b.timestamp - a.timestamp);
           setSales(cloudSales);
           dbInit.saveSales(cloudSales);
-        } else {
-          // Si Firestore está vacío (primer uso), respaldar ventas locales
-          const localSales = dbInit.getSales();
-          if (localSales && localSales.length > 0) {
-            localSales.forEach((s) => {
-              setDoc(doc(db, 'tenants', tenant.id, 'sales', s.id), s).catch(() => {});
-            });
-          }
+        } else if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
+          // El servidor confirmó que no hay ventas: limpiar caché local para evitar datos fantasma
+          setSales([]);
+          dbInit.saveSales([]);
         }
       },
       (err) => {
@@ -208,10 +204,13 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const netProfitUSD = Math.round((totalUSD - totalCostUSD) * 100) / 100;
     const ticketId = 'ticket_' + Date.now();
 
+    const nextTicketNumber =
+      sales.reduce((max, s) => (s.ticketNumber > max ? s.ticketNumber : max), 1000) + 1;
+
     const newTicket: SaleTicket = {
       id: ticketId,
       tenantId: tenant?.id || 'tenant_cojedes_01',
-      ticketNumber: sales.length + 1001,
+      ticketNumber: nextTicketNumber,
       timestamp: Date.now(),
       cashierName,
       items: itemSnapshots,

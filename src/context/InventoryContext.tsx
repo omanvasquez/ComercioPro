@@ -51,14 +51,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           cloudProducts.sort((a, b) => a.name.localeCompare(b.name));
           setProducts(cloudProducts);
           dbInit.saveProducts(cloudProducts);
-        } else {
-          // Si Firestore está vacío (primer uso), respaldar productos iniciales
-          const local = dbInit.getProducts();
-          if (local && local.length > 0) {
-            local.forEach((prod) => {
-              setDoc(doc(db, 'tenants', tenant.id, 'products', prod.id), prod).catch(() => {});
-            });
-          }
+        } else if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
+          setProducts([]);
+          dbInit.saveProducts([]);
         }
       },
       (err) => {
@@ -78,13 +73,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           cloudCats.sort((a, b) => a.name.localeCompare(b.name));
           setCategories(cloudCats);
           dbInit.saveCategories(cloudCats);
-        } else {
-          const local = dbInit.getCategories();
-          if (local && local.length > 0) {
-            local.forEach((cat) => {
-              setDoc(doc(db, 'tenants', tenant.id, 'categories', cat.id), cat).catch(() => {});
-            });
-          }
+        } else if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
+          setCategories([]);
+          dbInit.saveCategories([]);
         }
       },
       (err) => {
