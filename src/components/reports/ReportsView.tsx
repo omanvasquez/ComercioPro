@@ -470,7 +470,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
         unit: w.unit,
         costUSD: w.costUSD,
         reason: wasteReasonMeta[w.reason]?.label || w.reason,
-      }))
+      })),
+      isCashier
     );
     openWhatsAppLink(tenant?.phone || '', text);
   };
@@ -496,6 +497,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
         expenses: todayExpenses,
         wastes: todayWastes,
         creditTransactions: todayCreditTransactions,
+        hideProfitMetrics: isCashier,
       });
     } catch (err) {
       console.error('Error al generar el PDF del cierre diario:', err);
@@ -731,7 +733,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
             </div>
 
             {/* Main KPI Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className={`grid grid-cols-2 sm:grid-cols-3 gap-3 ${isCashier ? 'lg:grid-cols-4' : 'lg:grid-cols-5'}`}>
               <div className="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-sm">
                 <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
                   Facturación Total
@@ -768,17 +770,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
                 </span>
               </div>
 
-              <div className="p-3.5 bg-white rounded-2xl border border-emerald-200 bg-emerald-50/20 shadow-sm">
-                <span className="text-[10px] sm:text-[11px] font-bold text-emerald-700 uppercase tracking-wider block">
-                  Ganancia Neta Real
-                </span>
-                <span className="text-xl sm:text-2xl font-black text-emerald-600 block mt-1">
-                  +${dailySummary.netProfitUSD.toFixed(2)}
-                </span>
-                <span className="text-[10px] sm:text-[11px] text-emerald-800 font-medium block mt-0.5 truncate">
-                  Descontando costos y gastos
-                </span>
-              </div>
+              {!isCashier && (
+                <div className="p-3.5 bg-white rounded-2xl border border-emerald-200 bg-emerald-50/20 shadow-sm">
+                  <span className="text-[10px] sm:text-[11px] font-bold text-emerald-700 uppercase tracking-wider block">
+                    Ganancia Neta Real
+                  </span>
+                  <span className="text-xl sm:text-2xl font-black text-emerald-600 block mt-1">
+                    +${dailySummary.netProfitUSD.toFixed(2)}
+                  </span>
+                  <span className="text-[10px] sm:text-[11px] text-emerald-800 font-medium block mt-0.5 truncate">
+                    Descontando costos y gastos
+                  </span>
+                </div>
+              )}
 
               <div className="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-sm col-span-2 sm:col-span-1">
                 <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider block">

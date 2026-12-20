@@ -55,6 +55,7 @@ export interface DailyClosingPdfData {
   expenses: Expense[];
   wastes: InventoryWaste[];
   creditTransactions: CreditTransaction[];
+  hideProfitMetrics?: boolean;
 }
 
 const COLORS = {
@@ -294,10 +295,13 @@ export function buildDailyClosingPDF(data: DailyClosingPdfData): {
   let y = 39;
 
   // ================= 1. RESUMEN FINANCIERO =================
+  const hideProfit = Boolean(data.hideProfitMetrics);
   y = drawSectionTitle(
     doc,
     '1. Resumen Financiero de la Jornada',
-    'Totales consolidados de facturacion, costos, gastos, mermas y utilidad neta real.',
+    hideProfit
+      ? 'Totales operativos de facturacion, gastos, mermas y tickets emitidos.'
+      : 'Totales consolidados de facturacion, costos, gastos, mermas y utilidad neta real.',
     y,
     margin,
     pageWidth
@@ -340,89 +344,133 @@ export function buildDailyClosingPDF(data: DailyClosingPdfData): {
     doc.text(sub, x + 2.8, cy + 14.3, { maxWidth: cardW - 5.2 });
   };
 
-  drawKpi(
-    0,
-    0,
-    'Facturacion Total',
-    fmtUSD(data.summary.totalUSD),
-    fmtVES(data.summary.totalVES),
-    COLORS.slate50,
-    COLORS.slate200,
-    COLORS.slate900
-  );
-  drawKpi(
-    1,
-    0,
-    'Costo Mercancia',
-    fmtUSD(data.summary.totalCostUSD),
-    'Costo de reposicion vendido',
-    COLORS.slate50,
-    COLORS.slate200,
-    COLORS.slate700
-  );
-  drawKpi(
-    2,
-    0,
-    'Ganancia Bruta',
-    fmtUSD(data.summary.grossProfitUSD),
-    'Facturacion - Costo',
-    COLORS.slate50,
-    COLORS.slate200,
-    COLORS.indigo700
-  );
-  drawKpi(
-    3,
-    0,
-    'Gastos de Caja',
-    `-${fmtUSD(data.summary.expensesUSD)}`,
-    fmtVES(data.summary.expensesVES),
-    COLORS.rose50,
-    [254, 205, 211],
-    COLORS.rose700
-  );
+  if (hideProfit) {
+    drawKpi(
+      0,
+      0,
+      'Facturacion Total',
+      fmtUSD(data.summary.totalUSD),
+      fmtVES(data.summary.totalVES),
+      COLORS.slate50,
+      COLORS.slate200,
+      COLORS.slate900
+    );
+    drawKpi(
+      1,
+      0,
+      'Gastos de Caja',
+      `-${fmtUSD(data.summary.expensesUSD)}`,
+      fmtVES(data.summary.expensesVES),
+      COLORS.rose50,
+      [254, 205, 211],
+      COLORS.rose700
+    );
+    drawKpi(
+      2,
+      0,
+      'Mermas / Consumo',
+      `-${fmtUSD(totalWastesCostUSD)}`,
+      `${fmtVES(totalWastesCostVES)} (${data.wastes.length})`,
+      COLORS.amber50,
+      [253, 230, 138],
+      COLORS.amber700
+    );
+    drawKpi(
+      3,
+      0,
+      'Tickets Emitidos',
+      String(data.summary.ticketsCount),
+      `Promedio: ${fmtUSD(avgTicketUSD)} / ticket`,
+      COLORS.slate50,
+      COLORS.slate200,
+      COLORS.slate900
+    );
+    y += cardH + 5;
+  } else {
+    drawKpi(
+      0,
+      0,
+      'Facturacion Total',
+      fmtUSD(data.summary.totalUSD),
+      fmtVES(data.summary.totalVES),
+      COLORS.slate50,
+      COLORS.slate200,
+      COLORS.slate900
+    );
+    drawKpi(
+      1,
+      0,
+      'Costo Mercancia',
+      fmtUSD(data.summary.totalCostUSD),
+      'Costo de reposicion vendido',
+      COLORS.slate50,
+      COLORS.slate200,
+      COLORS.slate700
+    );
+    drawKpi(
+      2,
+      0,
+      'Ganancia Bruta',
+      fmtUSD(data.summary.grossProfitUSD),
+      'Facturacion - Costo',
+      COLORS.slate50,
+      COLORS.slate200,
+      COLORS.indigo700
+    );
+    drawKpi(
+      3,
+      0,
+      'Gastos de Caja',
+      `-${fmtUSD(data.summary.expensesUSD)}`,
+      fmtVES(data.summary.expensesVES),
+      COLORS.rose50,
+      [254, 205, 211],
+      COLORS.rose700
+    );
 
-  drawKpi(
-    0,
-    1,
-    'Ganancia Neta Real',
-    `${data.summary.netProfitUSD >= 0 ? '+' : ''}${fmtUSD(data.summary.netProfitUSD)}`,
-    'Descontando costos y gastos',
-    COLORS.emerald50,
-    [167, 243, 208],
-    data.summary.netProfitUSD >= 0 ? COLORS.emerald700 : COLORS.rose700
-  );
-  drawKpi(
-    1,
-    1,
-    'Margen Neto',
-    `${marginPercent.toFixed(1)}%`,
-    'Utilidad / Facturacion',
-    COLORS.slate50,
-    COLORS.slate200,
-    COLORS.slate900
-  );
-  drawKpi(
-    2,
-    1,
-    'Mermas / Consumo',
-    `-${fmtUSD(totalWastesCostUSD)}`,
-    `${fmtVES(totalWastesCostVES)} (${data.wastes.length})`,
-    COLORS.amber50,
-    [253, 230, 138],
-    COLORS.amber700
-  );
-  drawKpi(
-    3,
-    1,
-    'Tickets Emitidos',
-    String(data.summary.ticketsCount),
-    `Promedio: ${fmtUSD(avgTicketUSD)} / ticket`,
-    COLORS.slate50,
-    COLORS.slate200,
-    COLORS.slate900
-  );
+    drawKpi(
+      0,
+      1,
+      'Ganancia Neta Real',
+      `${data.summary.netProfitUSD >= 0 ? '+' : ''}${fmtUSD(data.summary.netProfitUSD)}`,
+      'Descontando costos y gastos',
+      COLORS.emerald50,
+      [167, 243, 208],
+      data.summary.netProfitUSD >= 0 ? COLORS.emerald700 : COLORS.rose700
+    );
+    drawKpi(
+      1,
+      1,
+      'Margen Neto',
+      `${marginPercent.toFixed(1)}%`,
+      'Utilidad / Facturacion',
+      COLORS.slate50,
+      COLORS.slate200,
+      COLORS.slate900
+    );
+    drawKpi(
+      2,
+      1,
+      'Mermas / Consumo',
+      `-${fmtUSD(totalWastesCostUSD)}`,
+      `${fmtVES(totalWastesCostVES)} (${data.wastes.length})`,
+      COLORS.amber50,
+      [253, 230, 138],
+      COLORS.amber700
+    );
+    drawKpi(
+      3,
+      1,
+      'Tickets Emitidos',
+      String(data.summary.ticketsCount),
+      `Promedio: ${fmtUSD(avgTicketUSD)} / ticket`,
+      COLORS.slate50,
+      COLORS.slate200,
+      COLORS.slate900
+    );
 
-  y += cardH * 2 + gap + 5;
+    y += cardH * 2 + gap + 5;
+  }
 
   // ================= 2. ARQUEO DE GAVETA Y BANCOS =================
   y = drawSectionTitle(
@@ -945,7 +993,9 @@ export function buildDailyClosingPDF(data: DailyClosingPdfData): {
       doc.setFontSize(6.9);
       doc.setTextColor(...COLORS.slate500);
       doc.text(
-        `Tasa: Bs ${ticket.exchangeRateSnapshot.appliedRate.toFixed(2)}  |  Costo: ${fmtUSD(ticket.totalCostUSD)}  |  Ganancia: ${fmtUSD(ticket.netProfitUSD)}`,
+        hideProfit
+          ? `Tasa: Bs ${ticket.exchangeRateSnapshot.appliedRate.toFixed(2)}`
+          : `Tasa: Bs ${ticket.exchangeRateSnapshot.appliedRate.toFixed(2)}  |  Costo: ${fmtUSD(ticket.totalCostUSD)}  |  Ganancia: ${fmtUSD(ticket.netProfitUSD)}`,
         margin + 2.5,
         y + 7.9
       );

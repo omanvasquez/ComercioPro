@@ -100,7 +100,7 @@ export const ExpensesProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     dbInit.saveExpenses(updated);
 
     if (db && tenant?.id) {
-      setDoc(doc(db, 'tenants', tenant.id, 'expenses', newExpense.id), newExpense).catch(() => {});
+      setDoc(doc(db, 'tenants', tenant.id, 'expenses', newExpense.id), newExpense).catch((err) => console.error('[Firestore] Error guardando gasto:', err));
     }
 
     return newExpense;
@@ -112,7 +112,7 @@ export const ExpensesProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     dbInit.saveExpenses(updated);
 
     if (db && tenant?.id) {
-      deleteDoc(doc(db, 'tenants', tenant.id, 'expenses', id)).catch(() => {});
+      deleteDoc(doc(db, 'tenants', tenant.id, 'expenses', id)).catch((err) => console.error('[Firestore] Error eliminando gasto:', err));
     }
   };
 
@@ -123,7 +123,7 @@ export const ExpensesProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     if (db && tenant?.id) {
       oldExpenses.forEach((e) => {
-        deleteDoc(doc(db, 'tenants', tenant.id, 'expenses', e.id)).catch(() => {});
+        deleteDoc(doc(db, 'tenants', tenant.id, 'expenses', e.id)).catch((err) => console.error('[Firestore] Error limpiando gasto:', err));
       });
     }
   };

@@ -130,7 +130,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setProducts(updated);
     dbInit.saveProducts(updated);
     if (db && tenant?.id) {
-      setDoc(doc(db, 'tenants', tenant.id, 'products', product.id), product).catch(() => {});
+      setDoc(doc(db, 'tenants', tenant.id, 'products', product.id), product).catch((err) => console.error('[Firestore] Error guardando producto:', err));
     }
   };
 
@@ -146,7 +146,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setProducts(updated);
     dbInit.saveProducts(updated);
     if (db && tenant?.id && changed) {
-      setDoc(doc(db, 'tenants', tenant.id, 'products', id), changed).catch(() => {});
+      setDoc(doc(db, 'tenants', tenant.id, 'products', id), changed).catch((err) => console.error('[Firestore] Error actualizando producto:', err));
     }
   };
 
@@ -155,7 +155,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setProducts(updated);
     dbInit.saveProducts(updated);
     if (db && tenant?.id) {
-      deleteDoc(doc(db, 'tenants', tenant.id, 'products', id)).catch(() => {});
+      deleteDoc(doc(db, 'tenants', tenant.id, 'products', id)).catch((err) => console.error('[Firestore] Error eliminando producto:', err));
     }
   };
 
@@ -177,7 +177,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     dbInit.saveCategories(updated);
 
     if (db && tenant?.id) {
-      setDoc(doc(db, 'tenants', tenant.id, 'categories', newCat.id), newCat).catch(() => {});
+      setDoc(doc(db, 'tenants', tenant.id, 'categories', newCat.id), newCat).catch((err) => console.error('[Firestore] Error guardando categoría:', err));
     }
     return newCat;
   };
@@ -189,7 +189,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     dbInit.saveCategories(updated);
 
     if (db && tenant?.id) {
-      setDoc(doc(db, 'tenants', tenant.id, 'categories', id), { name: trimmed, color: color || '#2563eb' }, { merge: true }).catch(() => {});
+      setDoc(doc(db, 'tenants', tenant.id, 'categories', id), { name: trimmed, color: color || '#2563eb' }, { merge: true }).catch((err) => console.error('[Firestore] Error actualizando categoría:', err));
     }
   };
 
@@ -199,7 +199,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     dbInit.saveCategories(updated);
 
     if (db && tenant?.id) {
-      deleteDoc(doc(db, 'tenants', tenant.id, 'categories', id)).catch(() => {});
+      deleteDoc(doc(db, 'tenants', tenant.id, 'categories', id)).catch((err) => console.error('[Firestore] Error eliminando categoría:', err));
     }
   };
 
@@ -216,7 +216,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       });
       dbInit.saveProducts(updated);
       if (db && tenant?.id && changed) {
-        setDoc(doc(db, 'tenants', tenant.id, 'products', productId), changed).catch(() => {});
+        setDoc(doc(db, 'tenants', tenant.id, 'products', productId), changed).catch((err) => console.error('[Firestore] Error ajustando stock:', err));
       }
       return updated;
     });

@@ -114,7 +114,8 @@ export function generateDailyClosingWhatsApp(
   storeName: string,
   productsSold?: { name: string; quantity: number; unit: string; totalUSD: number }[],
   expensesList?: { description: string; amountUSD: number; category: string }[],
-  wastesList?: { productName: string; quantity: number; unit: string; costUSD: number; reason: string }[]
+  wastesList?: { productName: string; quantity: number; unit: string; costUSD: number; reason: string }[],
+  hideProfit?: boolean
 ): string {
   let productsBlock = '';
   if (productsSold && productsSold.length > 0) {
@@ -146,7 +147,7 @@ export function generateDailyClosingWhatsApp(
 📅 Fecha: ${summary.date}
 
 💵 *Facturación Total:* $${summary.totalUSD.toFixed(2)} (Bs ${summary.totalVES.toLocaleString('es-VE', { minimumFractionDigits: 2 })})
-${summary.expensesUSD ? `💸 *Total Gastos de Caja:* -$${summary.expensesUSD.toFixed(2)}\n` : ''}📈 *Ganancia Neta de Bolsillo:* $${summary.netProfitUSD.toFixed(2)}
+${summary.expensesUSD ? `💸 *Total Gastos de Caja:* -$${summary.expensesUSD.toFixed(2)}\n` : ''}${hideProfit ? '' : `📈 *Ganancia Neta de Bolsillo:* $${summary.netProfitUSD.toFixed(2)}`}
 
 📦 *Arqueo de Gaveta y Bancos (Dinero Real):*
 - 💵 Efectivo $: $${summary.cashUSD.toFixed(2)}

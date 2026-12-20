@@ -255,7 +255,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     dbInit.saveSales(updated);
 
     if (db && tenant?.id) {
-      setDoc(doc(db, 'tenants', tenant.id, 'sales', newTicket.id), newTicket).catch(() => {});
+      setDoc(doc(db, 'tenants', tenant.id, 'sales', newTicket.id), newTicket).catch((err) => console.error('[Firestore] Error guardando venta:', err));
     }
 
     return newTicket;
@@ -273,7 +273,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     if (db && tenant?.id) {
       oldSales.forEach((s) => {
-        deleteDoc(doc(db, 'tenants', tenant.id, 'sales', s.id)).catch(() => {});
+        deleteDoc(doc(db, 'tenants', tenant.id, 'sales', s.id)).catch((err) => console.error('[Firestore] Error limpiando venta:', err));
       });
     }
   };
@@ -301,7 +301,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     // 4. Eliminar de Firestore
     if (db && tenant?.id) {
-      deleteDoc(doc(db, 'tenants', tenant.id, 'sales', ticketToDelete.id)).catch(() => {});
+      deleteDoc(doc(db, 'tenants', tenant.id, 'sales', ticketToDelete.id)).catch((err) => console.error('[Firestore] Error anulando venta:', err));
     }
 
     return {

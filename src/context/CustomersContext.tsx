@@ -114,7 +114,7 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setCustomers(updated);
     dbInit.saveCustomers(updated);
     if (db && tenant?.id) {
-      setDoc(doc(db, 'tenants', tenant.id, 'customers', newCust.id), newCust).catch(() => {});
+      setDoc(doc(db, 'tenants', tenant.id, 'customers', newCust.id), newCust).catch((err) => console.error('[Firestore] Error guardando cliente:', err));
     }
     return newCust;
   };
@@ -131,7 +131,7 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       });
       dbInit.saveCustomers(updated);
       if (db && tenant?.id && changedCust) {
-        setDoc(doc(db, 'tenants', tenant.id, 'customers', id), changedCust).catch(() => {});
+        setDoc(doc(db, 'tenants', tenant.id, 'customers', id), changedCust).catch((err) => console.error('[Firestore] Error actualizando cliente:', err));
       }
       return updated;
     });
@@ -142,7 +142,7 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const updated = prev.filter((c) => c.id !== id);
       dbInit.saveCustomers(updated);
       if (db && tenant?.id) {
-        deleteDoc(doc(db, 'tenants', tenant.id, 'customers', id)).catch(() => {});
+        deleteDoc(doc(db, 'tenants', tenant.id, 'customers', id)).catch((err) => console.error('[Firestore] Error eliminando cliente:', err));
       }
       return updated;
     });
@@ -208,8 +208,8 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     dbInit.saveTransactions(updatedTx);
 
     if (db && tenant?.id) {
-      setDoc(doc(db, 'tenants', tenant.id, 'customers', customerId), updatedCustomer).catch(() => {});
-      setDoc(doc(db, 'tenants', tenant.id, 'transactions', tx.id), tx).catch(() => {});
+      setDoc(doc(db, 'tenants', tenant.id, 'customers', customerId), updatedCustomer).catch((err) => console.error('[Firestore] Error actualizando saldo cliente:', err));
+      setDoc(doc(db, 'tenants', tenant.id, 'transactions', tx.id), tx).catch((err) => console.error('[Firestore] Error guardando transacción:', err));
     }
 
     return {
@@ -275,8 +275,8 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     dbInit.saveTransactions(updatedTx);
 
     if (db && tenant?.id) {
-      setDoc(doc(db, 'tenants', tenant.id, 'customers', customerId), updatedCustomer).catch(() => {});
-      setDoc(doc(db, 'tenants', tenant.id, 'transactions', tx.id), tx).catch(() => {});
+      setDoc(doc(db, 'tenants', tenant.id, 'customers', customerId), updatedCustomer).catch((err) => console.error('[Firestore] Error actualizando saldo cliente:', err));
+      setDoc(doc(db, 'tenants', tenant.id, 'transactions', tx.id), tx).catch((err) => console.error('[Firestore] Error guardando transacción:', err));
     }
 
     return {
@@ -305,7 +305,7 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     if (db && tenant?.id) {
       matchingTx.forEach((tx) => {
-        deleteDoc(doc(db, 'tenants', tenant.id, 'transactions', tx.id)).catch(() => {});
+        deleteDoc(doc(db, 'tenants', tenant.id, 'transactions', tx.id)).catch((err) => console.error('[Firestore] Error eliminando transacción:', err));
       });
     }
 
@@ -323,7 +323,7 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               updatedAt: Date.now(),
             };
             if (db && tenant?.id) {
-              setDoc(doc(db, 'tenants', tenant.id, 'customers', c.id), changed).catch(() => {});
+              setDoc(doc(db, 'tenants', tenant.id, 'customers', c.id), changed).catch((err) => console.error('[Firestore] Error revirtiendo deuda de cliente:', err));
             }
             return changed;
           }
@@ -351,10 +351,10 @@ export const CustomersProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     if (db && tenant?.id) {
       updatedCustomers.forEach((c) => {
-        setDoc(doc(db, 'tenants', tenant.id, 'customers', c.id), c).catch(() => {});
+        setDoc(doc(db, 'tenants', tenant.id, 'customers', c.id), c).catch((err) => console.error('[Firestore] Error reiniciando cliente:', err));
       });
       currentTx.forEach((tx) => {
-        deleteDoc(doc(db, 'tenants', tenant.id, 'transactions', tx.id)).catch(() => {});
+        deleteDoc(doc(db, 'tenants', tenant.id, 'transactions', tx.id)).catch((err) => console.error('[Firestore] Error eliminando transacción:', err));
       });
     }
   };

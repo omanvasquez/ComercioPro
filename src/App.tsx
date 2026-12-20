@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense, lazy } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CurrencyProvider } from './context/CurrencyContext';
 import { InventoryProvider } from './context/InventoryContext';
@@ -17,14 +17,25 @@ import { RegisterTenantView } from './components/auth/RegisterTenantView';
 import { PendingApprovalView } from './components/auth/PendingApprovalView';
 
 import { POSView } from './components/pos/POSView';
-import { InventoryView } from './components/inventory/InventoryView';
-import { CustomersView } from './components/customers/CustomersView';
-import { ReportsView } from './components/reports/ReportsView';
-import { SettingsView } from './components/settings/SettingsView';
-
 import { AboutModal } from './components/about/AboutModal';
-import { SuperAdminModal } from './components/superadmin/SuperAdminModal';
 import { InstallAppModal } from './components/common/InstallAppModal';
+
+// Carga bajo demanda de vistas secundarias para mejorar el arranque en móviles
+const InventoryView = lazy(() =>
+  import('./components/inventory/InventoryView').then((m) => ({ default: m.InventoryView }))
+);
+const CustomersView = lazy(() =>
+  import('./components/customers/CustomersView').then((m) => ({ default: m.CustomersView }))
+);
+const ReportsView = lazy(() =>
+  import('./components/reports/ReportsView').then((m) => ({ default: m.ReportsView }))
+);
+const SettingsView = lazy(() =>
+  import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const SuperAdminModal = lazy(() =>
+  import('./components/superadmin/SuperAdminModal').then((m) => ({ default: m.SuperAdminModal }))
+);
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { Store } from 'lucide-react';
 
@@ -117,16 +128,27 @@ const AppContent: React.FC = () => {
 
         {/* Center Content View */}
         <main className="flex-1 overflow-hidden">
-          {activeTab === 'pos' && <POSView />}
-          {activeTab === 'inventory' && <InventoryView />}
-          {activeTab === 'customers' && <CustomersView />}
-          {activeTab === 'reports' && <ReportsView onNavigateToPos={() => setActiveTab('pos')} />}
-          {activeTab === 'settings' && (
-            <SettingsView
-              onOpenAbout={() => setIsAboutOpen(true)}
-              onOpenSuperAdmin={() => setIsSuperAdminOpen(true)}
-            />
-          )}
+          <Suspense
+            fallback={
+              <div className="h-[calc(100vh-4rem)] flex items-center justify-center bg-slate-50">
+                <div className="text-center space-y-2">
+                  <div className="w-8 h-8 border-2 border-brand-emerald-600 border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs font-semibold text-slate-500">Cargando módulo...</p>
+                </div>
+              </div>
+            }
+          >
+            {activeTab === 'pos' && <POSView />}
+            {activeTab === 'inventory' && <InventoryView />}
+            {activeTab === 'customers' && <CustomersView />}
+            {activeTab === 'reports' && <ReportsView onNavigateToPos={() => setActiveTab('pos')} />}
+            {activeTab === 'settings' && (
+              <SettingsView
+                onOpenAbout={() => setIsAboutOpen(true)}
+                onOpenSuperAdmin={() => setIsSuperAdminOpen(true)}
+              />
+            )}
+          </Suspense>
         </main>
       </div>
 
@@ -135,7 +157,11 @@ const AppContent: React.FC = () => {
 
       {/* Modals */}
       <AboutModal isOpen={isAboutOpen} onClose={() => setIsAboutOpen(false)} />
-      <SuperAdminModal isOpen={isSuperAdminOpen} onClose={() => setIsSuperAdminOpen(false)} />
+      {isSuperAdminOpen && (
+        <Suspense fallback={null}>
+          <SuperAdminModal isOpen={isSuperAdminOpen} onClose={() => setIsSuperAdminOpen(false)} />
+        </Suspense>
+      )}
       <InstallAppModal
         isOpen={isInstallModalOpen}
         onClose={() => setIsInstallModalOpen(false)}
