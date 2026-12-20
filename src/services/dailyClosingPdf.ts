@@ -56,6 +56,7 @@ export interface DailyClosingPdfData {
   wastes: InventoryWaste[];
   creditTransactions: CreditTransaction[];
   hideProfitMetrics?: boolean;
+  reportDateKey?: string;
 }
 
 const COLORS = {
@@ -134,7 +135,10 @@ function slugifyStore(name: string): string {
   return cleaned || 'comerciopro';
 }
 
-function buildFileName(storeName: string): string {
+function buildFileName(storeName: string, reportDateKey?: string): string {
+  if (reportDateKey && /^\d{4}-\d{2}-\d{2}$/.test(reportDateKey)) {
+    return `cierre-diario-${slugifyStore(storeName)}-${reportDateKey}.pdf`;
+  }
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
@@ -1140,7 +1144,7 @@ export function buildDailyClosingPDF(data: DailyClosingPdfData): {
     });
   }
 
-  return { doc, fileName: buildFileName(data.storeName || 'ComercioPro') };
+  return { doc, fileName: buildFileName(data.storeName || 'ComercioPro', data.reportDateKey) };
 }
 
 export async function downloadOrShareDailyClosingPDF(

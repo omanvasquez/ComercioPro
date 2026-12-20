@@ -15,11 +15,14 @@ import {
   ArrowUp,
   ArrowDown,
   Eye,
-  EyeOff
+  EyeOff,
+  FileSpreadsheet
 } from 'lucide-react';
 import { Product } from '../../types';
 import { useInventory } from '../../context/InventoryContext';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useAuth } from '../../context/AuthContext';
+import { exportInventoryCSV } from '../../services/csvExport';
 import { ProductModal } from './ProductModal';
 import { BulkUnpackModal } from './BulkUnpackModal';
 import { WasteModal } from './WasteModal';
@@ -39,6 +42,7 @@ export const InventoryView: React.FC = () => {
     getProductPriceVES 
   } = useInventory();
   const { effectiveRate } = useCurrency();
+  const { tenant } = useAuth();
 
   const [search, setSearch] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
@@ -174,6 +178,23 @@ export const InventoryView: React.FC = () => {
               </div>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              exportInventoryCSV(
+                products,
+                tenant?.name || 'ComercioPro',
+                effectiveRate,
+                getProductPriceUSD
+              )
+            }
+            className="px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 text-emerald-800 font-bold text-xs flex items-center space-x-1.5 shadow-xs transition"
+            title="Exportar inventario completo a CSV (compatible con Excel, Google Sheets e IA)"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+            <span>CSV</span>
+          </button>
 
           <button
             onClick={() => setIsCategoryModalOpen(true)}

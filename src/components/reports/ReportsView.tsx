@@ -26,7 +26,8 @@ import {
   FileDown,
   Fingerprint,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  FileSpreadsheet
 } from 'lucide-react';
 import { useReports } from '../../context/ReportsContext';
 import { useInventory } from '../../context/InventoryContext';
@@ -61,18 +62,42 @@ const wasteReasonMeta: Record<string, { label: string; icon: string; bg: string;
   otro: { label: 'Ajuste Inventario', icon: '📦', bg: 'bg-slate-100', text: 'text-slate-800' },
 };
 
+function toLocalDateStr(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function parseLocalDateStr(dateStr: string): Date {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1, 0, 0, 0, 0);
+}
+
+function shiftLocalDateStr(dateStr: string, daysDelta: number): string {
+  const dt = parseLocalDateStr(dateStr);
+  dt.setDate(dt.getDate() + daysDelta);
+  return toLocalDateStr(dt);
+}
+
 interface ReportsViewProps {
   onNavigateToPos?: () => void;
 }
 
 export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => {
-  const { dailySummary, weeklySalesData, weeklySummary, topSellingProducts, monthlySummary, sales, clearAllCalculations, deleteSale } = useReports();
+  const { dailySummary: liveDailySummary, weeklySalesData, weeklySummary, topSellingProducts, monthlySummary, sales, clearAllCalculations, deleteSale } = useReports();
   const { products, wastes, getProductPriceUSD } = useInventory();
   const { effectiveRate, rates, isOverride } = useCurrency();
   const { tenant, user, isOwner, isCashier } = useAuth();
-  const { todayExpenses, expenses, deleteExpense, todayExpensesByMethod } = useExpenses();
+  const { expenses, deleteExpense, todayExpensesByMethod: liveTodayExpensesByMethod } = useExpenses();
   const { loadCartItems } = useCart();
   const { transactions, customers } = useCustomers();
+
+  const todayDateStr = toLocalDateStr(new Date());
+  const yesterdayDateStr = shiftLocalDateStr(todayDateStr, -1);
+  const [selectedDateStr, setSelectedDateStr] = useState<string>(todayDateStr);
+  const activeDateStr = isCashier ? todayDateStr : selectedDateStr;
+  const isSelectedToday = activeDateStr === todayDateStr;
 
   const [activeReportTab, setActiveReportTab] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [dailyHistoryView, setDailyHistoryView] = useState<'products' | 'tickets' | 'expenses' | 'wastes'>('products');
@@ -145,21 +170,140 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
     }
   };
 
-  // Ventas de hoy
-  const todaySales = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const startOfToday = today.getTime();
-    return sales.filter((s) => s.timestamp >= startOfToday);
-  }, [sales]);
+  // Rango horario local del día seleccionado [startOfDay, endOfDay)
+  const { dayStart, dayEnd } = useMemo(() => {
+    const start = parseLocalDateStr(activeDateStr).getTime();
+    return { dayStart: start, dayEnd: start + 24 * 60 * 60 * 1000 };
+  }, [activeDateStr]);
 
-  // Movimientos de fiados y abonos de hoy
+  const handleSelectDate = (nextDateStr: string) => {
+    if (!nextDateStr) return;
+    const clamped = nextDateStr > todayDateStr ? todayDateStr : nextDateStr;
+    setSelectedDateStr(clamped);
+    setExpandedMethod(null);
+  };
+
+  // Ventas del día seleccionado
+  const todaySales = useMemo(() => {
+    return sales.filter((s) => s.timestamp >= dayStart && s.timestamp < dayEnd);
+  }, [sales, dayStart, dayEnd]);
+
+  // Movimientos de fiados y abonos del día seleccionado
   const todayCreditTransactions = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const startOfToday = today.getTime();
-    return transactions.filter((t) => t.timestamp >= startOfToday);
-  }, [transactions]);
+    return transactions.filter((t) => t.timestamp >= dayStart && t.timestamp < dayEnd);
+  }, [transactions, dayStart, dayEnd]);
+
+  // Gastos del día seleccionado
+  const todayExpenses = useMemo(() => {
+    return expenses.filter((e) => e.timestamp >= dayStart && e.timestamp < dayEnd);
+  }, [expenses, dayStart, dayEnd]);
+
+  const todayExpensesByMethod = useMemo(() => {
+    if (isSelectedToday) return liveTodayExpensesByMethod;
+    let cashUSD = 0;
+    let cashVES = 0;
+    let pagoMovilVES = 0;
+    let puntoVES = 0;
+    let biopagoVES = 0;
+
+    for (const e of todayExpenses) {
+      if (e.paymentMethod === 'usd_cash') cashUSD += e.amountUSD;
+      if (e.paymentMethod === 'ves_cash') cashVES += e.amountVES;
+      if (e.paymentMethod === 'pago_movil') pagoMovilVES += e.amountVES;
+      if (e.paymentMethod === 'punto_venta') puntoVES += e.amountVES;
+      if (e.paymentMethod === 'biopago') biopagoVES += e.amountVES;
+    }
+
+    return {
+      cashUSD: Math.round(cashUSD * 100) / 100,
+      cashVES: Math.round(cashVES * 100) / 100,
+      pagoMovilVES: Math.round(pagoMovilVES * 100) / 100,
+      puntoVES: Math.round(puntoVES * 100) / 100,
+      biopagoVES: Math.round(biopagoVES * 100) / 100,
+    };
+  }, [isSelectedToday, liveTodayExpensesByMethod, todayExpenses]);
+
+  // Resumen financiero del día seleccionado (para hoy reutiliza el cálculo en vivo de ReportsContext)
+  const dailySummary = useMemo(() => {
+    if (isSelectedToday) return liveDailySummary;
+
+    let totalUSD = 0;
+    let totalVES = 0;
+    let totalCostUSD = 0;
+    let cashUSD = 0;
+    let cashVES = 0;
+    let pagoMovilVES = 0;
+    let puntoVES = 0;
+    let biopagoVES = 0;
+    let creditIssuedUSD = 0;
+
+    for (const ticket of todaySales) {
+      totalUSD += ticket.totalUSD;
+      totalVES += ticket.totalVES;
+      totalCostUSD += ticket.totalCostUSD;
+
+      for (const p of ticket.payments) {
+        if (p.method === 'usd_cash') cashUSD += p.amountUSD;
+        if (p.method === 'ves_cash') cashVES += p.amountVES;
+        if (p.method === 'pago_movil') pagoMovilVES += p.amountVES;
+        if (p.method === 'punto_venta') puntoVES += p.amountVES;
+        if (p.method === 'biopago') biopagoVES += p.amountVES;
+        if (p.method === 'fiado' || p.method === 'cashea') creditIssuedUSD += p.amountUSD;
+      }
+    }
+
+    let creditCollectedUSD = 0;
+    for (const tx of todayCreditTransactions) {
+      if (tx.type === 'abono') {
+        creditCollectedUSD += tx.amountUSD;
+        if (tx.payments) {
+          for (const p of tx.payments) {
+            if (p.method === 'usd_cash') cashUSD += p.amountUSD;
+            if (p.method === 'ves_cash') cashVES += p.amountVES;
+            if (p.method === 'pago_movil') pagoMovilVES += p.amountVES;
+            if (p.method === 'punto_venta') puntoVES += p.amountVES;
+            if (p.method === 'biopago') biopagoVES += p.amountVES;
+          }
+        }
+      }
+    }
+
+    const expensesUSD = Math.round(todayExpenses.reduce((a, e) => a + e.amountUSD, 0) * 100) / 100;
+    const expensesVES = Math.round(todayExpenses.reduce((a, e) => a + e.amountVES, 0) * 100) / 100;
+    const grossProfitUSD = Math.round((totalUSD - totalCostUSD) * 100) / 100;
+    const netProfitUSD = Math.round((grossProfitUSD - expensesUSD) * 100) / 100;
+
+    return {
+      date: parseLocalDateStr(activeDateStr).toLocaleDateString('es-VE', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      }),
+      totalUSD: Math.round(totalUSD * 100) / 100,
+      totalVES: Math.round(totalVES * 100) / 100,
+      totalCostUSD: Math.round(totalCostUSD * 100) / 100,
+      grossProfitUSD,
+      netProfitUSD,
+      expensesUSD,
+      expensesVES,
+      cashUSD: Math.max(0, Math.round((cashUSD - todayExpensesByMethod.cashUSD) * 100) / 100),
+      cashVES: Math.max(0, Math.round((cashVES - todayExpensesByMethod.cashVES) * 100) / 100),
+      pagoMovilVES: Math.max(0, Math.round((pagoMovilVES - todayExpensesByMethod.pagoMovilVES) * 100) / 100),
+      puntoVES: Math.max(0, Math.round((puntoVES - todayExpensesByMethod.puntoVES) * 100) / 100),
+      biopagoVES: Math.max(0, Math.round((biopagoVES - todayExpensesByMethod.biopagoVES) * 100) / 100),
+      creditIssuedUSD: Math.round(creditIssuedUSD * 100) / 100,
+      creditCollectedUSD: Math.round(creditCollectedUSD * 100) / 100,
+      ticketsCount: todaySales.length,
+    };
+  }, [
+    isSelectedToday,
+    liveDailySummary,
+    todaySales,
+    todayCreditTransactions,
+    todayExpenses,
+    todayExpensesByMethod,
+    activeDateStr,
+  ]);
 
   // Agrupación de tickets, abonos y gastos por método de pago (para el desplegable del Arqueo Diario)
   const dailyEntriesByMethod = useMemo(() => {
@@ -397,13 +541,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
     return Math.round(todayProductsSummary.reduce((acc, p) => acc + p.quantity, 0) * 100) / 100;
   }, [todayProductsSummary]);
 
-  // Mermas y consumo propio de hoy
+  // Mermas y consumo propio del día seleccionado
   const todayWastes = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const startOfToday = today.getTime();
-    return wastes.filter((w) => w.timestamp >= startOfToday);
-  }, [wastes]);
+    return wastes.filter((w) => w.timestamp >= dayStart && w.timestamp < dayEnd);
+  }, [wastes, dayStart, dayEnd]);
 
   const todayWastesCostUSD = useMemo(() => {
     return Math.round(todayWastes.reduce((acc, w) => acc + w.costUSD, 0) * 100) / 100;
@@ -498,6 +639,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
         wastes: todayWastes,
         creditTransactions: todayCreditTransactions,
         hideProfitMetrics: isCashier,
+        reportDateKey: activeDateStr,
       });
     } catch (err) {
       console.error('Error al generar el PDF del cierre diario:', err);
@@ -505,6 +647,38 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
     } finally {
       setIsGeneratingPDF(false);
     }
+  };
+
+  const handleExportDailyCSV = async () => {
+    const { exportSalesCSV } = await import('../../services/csvExport');
+    exportSalesCSV(todaySales, tenant?.name || 'ComercioPro', `diario-${activeDateStr}`, {
+      hideProfitMetrics: isCashier,
+    });
+  };
+
+  const handleExportWeeklyCSV = async () => {
+    const { exportSalesCSV } = await import('../../services/csvExport');
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - 6);
+    startDate.setHours(0, 0, 0, 0);
+    const startTs = startDate.getTime();
+    exportSalesCSV(
+      sales.filter((s) => s.timestamp >= startTs),
+      tenant?.name || 'ComercioPro',
+      `semanal-${todayDateStr}`
+    );
+  };
+
+  const handleExportMonthlyCSV = async () => {
+    const { exportSalesCSV } = await import('../../services/csvExport');
+    const now = new Date();
+    const startTs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    exportSalesCSV(
+      sales.filter((s) => s.timestamp >= startTs),
+      tenant?.name || 'ComercioPro',
+      `mensual-${monthKey}`
+    );
   };
 
   const handleShareWeeklyWhatsApp = () => {
@@ -699,37 +873,114 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
         {activeReportTab === 'daily' && (
           <div className="space-y-4 max-w-4xl mx-auto">
             
-            {/* Header banner with WhatsApp sharing */}
-            <div className="p-4 rounded-2xl bg-brand-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
-              <div>
-                <span className="text-[10px] text-brand-emerald-400 font-bold uppercase tracking-widest block">
-                  Resumen de la Jornada
-                </span>
-                <h3 className="text-lg font-black capitalize">{dailySummary.date}</h3>
-                <p className="text-xs text-slate-400">
-                  {dailySummary.ticketsCount} tickets de venta cobrados hoy
-                </p>
+            {/* Header banner with date selector and sharing */}
+            <div className="p-4 rounded-2xl bg-brand-slate-900 text-white space-y-3 shadow-md">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-brand-emerald-400 font-bold uppercase tracking-widest">
+                      Resumen de la Jornada
+                    </span>
+                    {!isSelectedToday && (
+                      <span className="text-[9px] bg-amber-400 text-slate-950 font-black px-2 py-0.5 rounded-full uppercase">
+                        Histórico
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-lg font-black capitalize">{dailySummary.date}</h3>
+                  <p className="text-xs text-slate-400">
+                    {dailySummary.ticketsCount} tickets de venta cobrados {isSelectedToday ? 'hoy' : 'ese día'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportDailyCSV}
+                    className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-bold flex items-center justify-center space-x-1.5 shadow-sm transition border border-slate-600"
+                    title="Exportar ventas del día seleccionado a CSV (Excel / Sheets / IA)"
+                  >
+                    <FileSpreadsheet className="w-4 h-4" />
+                    <span>CSV</span>
+                  </button>
+
+                  <button
+                    onClick={handleDownloadDailyPDF}
+                    disabled={isGeneratingPDF}
+                    className="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition border border-slate-600"
+                    title="Descargar o compartir el cierre diario completo en formato PDF"
+                  >
+                    <FileDown className="w-4 h-4" />
+                    <span>{isGeneratingPDF ? 'Generando PDF...' : 'Descargar PDF'}</span>
+                  </button>
+
+                  <button
+                    onClick={handleShareDailyWhatsApp}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>Enviar Cierre por WhatsApp</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-2">
-                <button
-                  onClick={handleDownloadDailyPDF}
-                  disabled={isGeneratingPDF}
-                  className="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition border border-slate-600"
-                  title="Descargar o compartir el cierre diario completo en formato PDF"
-                >
-                  <FileDown className="w-4 h-4" />
-                  <span>{isGeneratingPDF ? 'Generando PDF...' : 'Descargar PDF'}</span>
-                </button>
+              {/* Selector de fecha (Solo Dueño) */}
+              {!isCashier && (
+                <div className="pt-2.5 border-t border-slate-700/70 flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1 mr-1">
+                    <Calendar className="w-3.5 h-3.5 text-brand-emerald-400" />
+                    <span>Ver día:</span>
+                  </span>
 
-                <button
-                  onClick={handleShareDailyWhatsApp}
-                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>Enviar Cierre por WhatsApp</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectDate(shiftLocalDateStr(activeDateStr, -1))}
+                    className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white transition"
+                    title="Día anterior"
+                  >
+                    ‹
+                  </button>
+
+                  <input
+                    type="date"
+                    max={todayDateStr}
+                    value={activeDateStr}
+                    onChange={(e) => handleSelectDate(e.target.value)}
+                    style={{ colorScheme: 'dark' }}
+                    className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-brand-emerald-500"
+                  />
+
+                  <button
+                    type="button"
+                    disabled={isSelectedToday}
+                    onClick={() => handleSelectDate(shiftLocalDateStr(activeDateStr, 1))}
+                    className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-600 text-xs font-bold text-white transition"
+                    title="Día siguiente"
+                  >
+                    ›
+                  </button>
+
+                  {activeDateStr !== yesterdayDateStr && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectDate(yesterdayDateStr)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-slate-200 transition"
+                    >
+                      Ayer
+                    </button>
+                  )}
+
+                  {!isSelectedToday && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectDate(todayDateStr)}
+                      className="px-2.5 py-1 rounded-lg bg-brand-emerald-600 hover:bg-brand-emerald-500 text-[11px] font-bold text-white transition"
+                    >
+                      Volver a Hoy
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Main KPI Cards */}
@@ -1584,7 +1835,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
                 </p>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-2">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportWeeklyCSV}
+                  className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-bold flex items-center justify-center space-x-1.5 shadow-sm transition border border-slate-600"
+                  title="Exportar ventas de los últimos 7 días a CSV (Excel / Sheets / IA)"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>CSV</span>
+                </button>
+
                 <button
                   onClick={handleDownloadWeeklyPDF}
                   disabled={isGeneratingPDF}
@@ -1915,7 +2176,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onNavigateToPos }) => 
                 </p>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-2">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportMonthlyCSV}
+                  className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-bold flex items-center justify-center space-x-1.5 shadow-sm transition border border-slate-600"
+                  title="Exportar ventas del mes en curso a CSV (Excel / Sheets / IA)"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>CSV</span>
+                </button>
+
                 <button
                   onClick={handleDownloadMonthlyPDF}
                   disabled={isGeneratingPDF}
