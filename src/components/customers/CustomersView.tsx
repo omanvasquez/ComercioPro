@@ -11,19 +11,23 @@ import {
   History, 
   Star,
   Pencil,
-  Trash2
+  Trash2,
+  MessageCircle
 } from 'lucide-react';
 import { Customer } from '../../types';
 import { useCustomers } from '../../context/CustomersContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useAuth } from '../../context/AuthContext';
+import { useReports } from '../../context/ReportsContext';
+import { generateCreditReminderWhatsApp, openWhatsAppLink } from '../../services/whatsapp';
 import { PaymentModal } from './PaymentModal';
 import { CustomerDetailsModal } from './CustomerDetailsModal';
 
 export const CustomersView: React.FC = () => {
-  const { customers, transactions, addCustomer, updateCustomer, deleteCustomer } = useCustomers();
-  const { toVES } = useCurrency();
-  const { isOwner } = useAuth();
+  const { customers, transactions, addCustomer, updateCustomer, deleteCustomer, getCustomerTransactions } = useCustomers();
+  const { toVES, effectiveRate } = useCurrency();
+  const { tenant, isOwner } = useAuth();
+  const { sales } = useReports();
 
   const [search, setSearch] = useState<string>('');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
@@ -138,6 +142,18 @@ export const CustomersView: React.FC = () => {
       creditLimitUSD: 0,
     });
     setEditingCustomer(null);
+  };
+
+  const handleSendReminder = (customer: Customer) => {
+    const customerHistory = getCustomerTransactions(customer.id);
+    const text = generateCreditReminderWhatsApp(
+      customer,
+      customerHistory,
+      sales,
+      tenant.name,
+      effectiveRate
+    );
+    openWhatsAppLink(customer.phone, text);
   };
 
   const handleConfirmDelete = () => {
@@ -346,20 +362,31 @@ export const CustomersView: React.FC = () => {
                 </div>
 
                 {/* Quick actions */}
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-1.5">
                   <button
                     onClick={() => setSelectedCustomerId(customer.id)}
-                    className="flex-1 py-1.5 px-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition flex items-center justify-center space-x-1"
+                    className="flex-1 py-1.5 px-2 rounded-xl border border-slate-200 text-[11px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-50 transition flex items-center justify-center space-x-1 whitespace-nowrap"
                   >
-                    <History className="w-3.5 h-3.5 text-slate-400" />
+                    <History className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Historial</span>
                   </button>
 
+                  {hasDebt && !hasCashea && (
+                    <button
+                      onClick={() => handleSendReminder(customer)}
+                      title="Enviar recordatorio detallado por WhatsApp"
+                      className="flex-1 py-1.5 px-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] sm:text-xs font-bold transition flex items-center justify-center space-x-1 whitespace-nowrap"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>Recordar</span>
+                    </button>
+                  )}
+
                   <button
                     onClick={() => setCustomerForPayment(customer)}
-                    className="flex-1 py-1.5 px-2.5 rounded-xl bg-brand-emerald-600 hover:bg-brand-emerald-700 text-white text-xs font-bold transition flex items-center justify-center space-x-1 shadow-sm"
+                    className="flex-1 py-1.5 px-2 rounded-xl bg-brand-emerald-600 hover:bg-brand-emerald-700 text-white text-[11px] sm:text-xs font-bold transition flex items-center justify-center space-x-1 shadow-sm whitespace-nowrap"
                   >
-                    <DollarSign className="w-3.5 h-3.5" />
+                    <DollarSign className="w-3.5 h-3.5 shrink-0" />
                     <span>Abonar</span>
                   </button>
                 </div>

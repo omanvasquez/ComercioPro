@@ -1,4 +1,4 @@
-import { SaleTicket, Customer } from '../types';
+import { SaleTicket, Customer, CreditTransaction } from '../types';
 
 export function sanitizePhone(phone: string): string {
   // Limpiar caracteres no numéricos
@@ -73,6 +73,205 @@ Hola *${customer.name}*, registramos un nuevo consumo a crédito:
 📊 *Saldo total adeudado:* *$${customer.currentDebtUSD.toFixed(2)}*
 ${customer.positiveBalanceUSD > 0 ? `⭐ Saldo a favor disponible: $${customer.positiveBalanceUSD.toFixed(2)}\n` : ''}
 Gracias por su confianza. 🤝`;
+
+  return encodeURIComponent(text);
+}
+
+export interface PendingCreditItemLine {
+  quantity: number;
+  unit: string;
+  productName: string;
+  totalUSD: number;
+}
+
+export interface PendingCreditEntry {
+  transactionId: string;
+  timestamp: number;
+  ticketNumber?: number;
+  ticketTotalUSD?: number;
+  originalChargeUSD: number;
+  remainingUSD: number;
+  isPartiallyPaid: boolean;
+  isMixedPayment: boolean;
+  notes?: string;
+  items: PendingCreditItemLine[];
+}
+
+export function getPendingCreditBreakdown(
+  customerDebtUSD: number,
+  customerTransactions: CreditTransaction[],
+  sales: SaleTicket[]
+): PendingCreditEntry[] {
+  const debt = Math.max(0, Math.round(customerDebtUSD * 100) / 100);
+  if (debt <= 0) return [];
+
+  // Orden cronológico: más antiguo primero (FIFO)
+  const cargos = customerTransactions
+    .filter((tx) => tx.type === 'cargo' && tx.amountUSD > 0)
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  if (cargos.length === 0) return [];
+
+  const totalCargosUSD = cargos.reduce((sum, tx) => sum + tx.amountUSD, 0);
+  let coveredUSD = Math.max(0, Math.round((totalCargosUSD - debt) * 100) / 100);
+
+  const pending: PendingCreditEntry[] = [];
+
+  for (const tx of cargos) {
+    const chargeAmount = Math.round(tx.amountUSD * 100) / 100;
+
+    if (coveredUSD >= chargeAmount - 0.005) {
+      coveredUSD = Math.max(0, Math.round((coveredUSD - chargeAmount) * 100) / 100);
+      continue;
+    }
+
+    const isPartiallyPaid = coveredUSD > 0.005;
+    const remainingUSD = Math.round((chargeAmount - coveredUSD) * 100) / 100;
+    coveredUSD = 0;
+
+    const linkedTicket = tx.saleTicketId
+      ? sales.find((s) => s.id === tx.saleTicketId)
+      : undefined;
+
+    const isMixedPayment = Boolean(
+      linkedTicket && linkedTicket.totalUSD > chargeAmount + 0.009
+    );
+
+    pending.push({
+      transactionId: tx.id,
+      timestamp: tx.timestamp,
+      ticketNumber: linkedTicket?.ticketNumber,
+      ticketTotalUSD: linkedTicket?.totalUSD,
+      originalChargeUSD: chargeAmount,
+      remainingUSD,
+      isPartiallyPaid,
+      isMixedPayment,
+      notes: tx.notes,
+      items: linkedTicket
+        ? linkedTicket.items.map((item) => ({
+            quantity: item.quantity,
+            unit: item.unit,
+            productName: item.productName,
+            totalUSD: item.totalUSD,
+          }))
+        : [],
+    });
+  }
+
+  return pending;
+}
+
+export function generateCreditReminderWhatsApp(
+  customer: Customer,
+  customerTransactions: CreditTransaction[],
+  sales: SaleTicket[],
+  storeName: string,
+  rate: number
+): string {
+  const MAX_DETAILED_TICKETS = 10;
+  const MAX_TOTAL_ITEMS = 40;
+
+  const pending = getPendingCreditBreakdown(
+    customer.currentDebtUSD,
+    customerTransactions,
+    sales
+  );
+
+  // Proteger el límite de longitud de enlaces wa.me priorizando los más recientes en detalle
+  const detailedEntries: PendingCreditEntry[] = [];
+  let itemCount = 0;
+
+  for (let i = pending.length - 1; i >= 0; i--) {
+    const entry = pending[i];
+    const nextItemCount = itemCount + entry.items.length;
+    if (
+      detailedEntries.length >= MAX_DETAILED_TICKETS ||
+      (detailedEntries.length > 0 && nextItemCount > MAX_TOTAL_ITEMS)
+    ) {
+      break;
+    }
+    detailedEntries.unshift(entry);
+    itemCount = nextItemCount;
+  }
+
+  const olderCount = pending.length - detailedEntries.length;
+  const olderEntries = olderCount > 0 ? pending.slice(0, olderCount) : [];
+  const olderSumUSD = olderEntries.reduce((sum, e) => sum + e.remainingUSD, 0);
+
+  const sections: string[] = [];
+
+  if (olderEntries.length > 0) {
+    sections.push(
+      `• ${olderEntries.length} ${olderEntries.length === 1 ? 'ticket anterior pendiente' : 'tickets anteriores pendientes'}: *$${olderSumUSD.toFixed(2)}*`
+    );
+  }
+
+  for (const entry of detailedEntries) {
+    const dateStr = new Date(entry.timestamp).toLocaleDateString('es-VE', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+
+    const header = entry.ticketNumber
+      ? `🧾 *Ticket #${entry.ticketNumber}* (${dateStr})`
+      : `🧾 *Cargo fiado* (${dateStr})`;
+
+    const lines: string[] = [header];
+
+    if (entry.items.length > 0) {
+      const MAX_ITEMS_PER_TICKET = 25;
+      const shownItems = entry.items.slice(0, MAX_ITEMS_PER_TICKET);
+      for (const item of shownItems) {
+        lines.push(
+          `• ${item.quantity} ${item.unit} × ${item.productName} ($${item.totalUSD.toFixed(2)})`
+        );
+      }
+      if (entry.items.length > MAX_ITEMS_PER_TICKET) {
+        lines.push(`• ...y ${entry.items.length - MAX_ITEMS_PER_TICKET} artículo(s) más`);
+      }
+    } else if (entry.notes && entry.notes !== 'Compra a crédito en caja') {
+      lines.push(`• ${entry.notes}`);
+    }
+
+    if (entry.isMixedPayment && entry.ticketTotalUSD !== undefined && entry.isPartiallyPaid) {
+      lines.push(
+        `Total ticket: $${entry.ticketTotalUSD.toFixed(2)} • Fiado: $${entry.originalChargeUSD.toFixed(2)} (restan *$${entry.remainingUSD.toFixed(2)}* por abonos previos)`
+      );
+    } else if (entry.isMixedPayment && entry.ticketTotalUSD !== undefined) {
+      lines.push(
+        `Total ticket: $${entry.ticketTotalUSD.toFixed(2)} • Subtotal fiado: *$${entry.remainingUSD.toFixed(2)}*`
+      );
+    } else if (entry.isPartiallyPaid) {
+      lines.push(
+        `Subtotal fiado: $${entry.originalChargeUSD.toFixed(2)} (restan *$${entry.remainingUSD.toFixed(2)}* por abonos previos)`
+      );
+    } else {
+      lines.push(`Subtotal fiado: *$${entry.remainingUSD.toFixed(2)}*`);
+    }
+
+    sections.push(lines.join('\n'));
+  }
+
+  const totalVES = customer.currentDebtUSD * rate;
+  const formattedVES = totalVES.toLocaleString('es-VE', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const formattedRate = rate.toLocaleString('es-VE', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+  const detailBlock = sections.length > 0 ? `\n\n${sections.join('\n\n')}` : '';
+
+  const text = `🏪 *${storeName}*
+Hola *${customer.name}*, te compartimos el resumen de tu cuenta pendiente:${detailBlock}
+
+💰 *Total pendiente:* *$${customer.currentDebtUSD.toFixed(2)}*
+(Aprox. Bs ${formattedVES} a tasa Bs ${formattedRate})
+
+¡Gracias por tu confianza! 🙏`;
 
   return encodeURIComponent(text);
 }
