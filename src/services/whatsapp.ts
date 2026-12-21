@@ -253,11 +253,6 @@ export function generateCreditReminderWhatsApp(
     sections.push(lines.join('\n'));
   }
 
-  const totalVES = customer.currentDebtUSD * rate;
-  const formattedVES = totalVES.toLocaleString('es-VE', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
   const formattedRate = rate.toLocaleString('es-VE', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -269,7 +264,7 @@ export function generateCreditReminderWhatsApp(
 Hola *${customer.name}*, te compartimos el resumen de tu cuenta pendiente:${detailBlock}
 
 💰 *Total pendiente:* *$${customer.currentDebtUSD.toFixed(2)}*
-(Aprox. Bs ${formattedVES} a tasa Bs ${formattedRate})
+(Tasa Bs ${formattedRate})
 
 ¡Gracias por tu confianza! 🙏`;
 
