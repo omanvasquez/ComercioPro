@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { ExchangeRates } from '../types';
 import { 
   getStoredRates, 
@@ -25,16 +25,33 @@ const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined
 export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [rates, setRates] = useState<ExchangeRates>(() => getStoredRates());
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const ratesRef = useRef<ExchangeRates>(rates);
+
+  useEffect(() => {
+    ratesRef.current = rates;
+  }, [rates]);
 
   const refreshRates = useCallback(async () => {
     setIsLoading(true);
     try {
-      const updated = await fetchLiveRates(rates);
-      setRates(updated);
+      const fetched = await fetchLiveRates(ratesRef.current);
+      setRates((prev) => {
+        const merged: ExchangeRates = {
+          ...prev,
+          bcv: fetched.bcv,
+          usdt: fetched.usdt,
+          lastUpdated: fetched.lastUpdated,
+          source: fetched.source,
+          manualOverride: prev.manualOverride,
+        };
+        ratesRef.current = merged;
+        saveStoredRates(merged);
+        return merged;
+      });
     } finally {
       setIsLoading(false);
     }
-  }, [rates]);
+  }, []);
 
   // Actualizar al cargar la app
   useEffect(() => {
@@ -42,7 +59,7 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     // Reintentar cada 30 minutos si hay internet
     const interval = setInterval(refreshRates, 30 * 60 * 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [refreshRates]);
 
   const setManualOverride = (active: boolean, customRate?: number) => {
     setRates((prev) => {
@@ -53,6 +70,7 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           rate: customRate !== undefined ? customRate : prev.manualOverride.rate || prev.bcv,
         },
       };
+      ratesRef.current = updated;
       saveStoredRates(updated);
       return updated;
     });
