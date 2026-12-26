@@ -205,7 +205,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const ticketId = 'ticket_' + Date.now();
 
     const nextTicketNumber =
-      sales.reduce((max, s) => (s.ticketNumber > max ? s.ticketNumber : max), 1000) + 1;
+      sales.reduce((max, s) => ((s?.ticketNumber || 0) > max ? s.ticketNumber : max), 1000) + 1;
 
     const newTicket: SaleTicket = {
       id: ticketId,
@@ -285,7 +285,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
 
     // 1. Devolver al inventario cada producto vendido (si no es venta rápida)
-    ticketToDelete.items.forEach((item) => {
+    (ticketToDelete.items || []).forEach((item) => {
       if (!item.productId.startsWith('quick_')) {
         adjustStock(item.productId, item.quantity);
       }
@@ -317,8 +317,8 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     today.setHours(0, 0, 0, 0);
     const startOfToday = today.getTime();
 
-    const todaySales = sales.filter((s) => s.timestamp >= startOfToday);
-    const todayTx = transactions.filter((t) => t.timestamp >= startOfToday);
+    const todaySales = sales.filter((s) => s && s.timestamp >= startOfToday);
+    const todayTx = transactions.filter((t) => t && t.timestamp >= startOfToday);
 
     let totalUSD = 0;
     let totalVES = 0;
@@ -335,7 +335,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       totalVES += ticket.totalVES;
       totalCostUSD += ticket.totalCostUSD;
 
-      for (const p of ticket.payments) {
+      for (const p of ticket.payments || []) {
         if (p.method === 'usd_cash') cashUSD += p.amountUSD;
         if (p.method === 'ves_cash') cashVES += p.amountVES;
         if (p.method === 'pago_movil') pagoMovilVES += p.amountVES;
@@ -404,7 +404,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const start = d.getTime();
       const end = start + 24 * 60 * 60 * 1000;
 
-      const daySales = sales.filter((s) => s.timestamp >= start && s.timestamp < end);
+      const daySales = sales.filter((s) => s && s.timestamp >= start && s.timestamp < end);
       const dayTotal = daySales.reduce((acc, s) => acc + s.totalUSD, 0);
 
       result.push({
@@ -425,9 +425,9 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     sevenDaysAgo.setHours(0, 0, 0, 0);
     const startOfSevenDays = sevenDaysAgo.getTime();
 
-    const weekSales = sales.filter((s) => s.timestamp >= startOfSevenDays);
-    const weekExpenses = expenses.filter((e) => e.timestamp >= startOfSevenDays);
-    const weekTrans = transactions.filter((t) => t.timestamp >= startOfSevenDays);
+    const weekSales = sales.filter((s) => s && s.timestamp >= startOfSevenDays);
+    const weekExpenses = expenses.filter((e) => e && e.timestamp >= startOfSevenDays);
+    const weekTrans = transactions.filter((t) => t && t.timestamp >= startOfSevenDays);
 
     let totalUSD = 0;
     let totalVES = 0;
@@ -443,7 +443,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       totalUSD += s.totalUSD;
       totalVES += s.totalVES;
       totalCostUSD += s.totalCostUSD;
-      for (const p of s.payments) {
+      for (const p of s.payments || []) {
         if (p.method === 'usd_cash') cashUSD += p.amountUSD;
         if (p.method === 'ves_cash') cashVES += p.amountVES;
         if (p.method === 'pago_movil') pagoMovilVES += p.amountVES;
@@ -519,7 +519,8 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const topSellingProducts = useMemo(() => {
     const map: Record<string, { quantity: number; totalUSD: number }> = {};
     for (const sale of sales) {
-      for (const item of sale.items) {
+      if (!sale) continue;
+      for (const item of sale.items || []) {
         if (!map[item.productName]) {
           map[item.productName] = { quantity: 0, totalUSD: 0 };
         }
@@ -544,12 +545,12 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
     const startOfPrevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
 
-    const currentMonthSales = sales.filter((s) => s.timestamp >= startOfMonth);
+    const currentMonthSales = sales.filter((s) => s && s.timestamp >= startOfMonth);
     const prevMonthSales = sales.filter(
-      (s) => s.timestamp >= startOfPrevMonth && s.timestamp < startOfMonth
+      (s) => s && s.timestamp >= startOfPrevMonth && s.timestamp < startOfMonth
     );
-    const currentMonthExpenses = expenses.filter((e) => e.timestamp >= startOfMonth);
-    const currentMonthTrans = transactions.filter((t) => t.timestamp >= startOfMonth);
+    const currentMonthExpenses = expenses.filter((e) => e && e.timestamp >= startOfMonth);
+    const currentMonthTrans = transactions.filter((t) => t && t.timestamp >= startOfMonth);
 
     let totalUSD = 0;
     let totalVES = 0;
@@ -565,7 +566,7 @@ export const ReportsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       totalUSD += s.totalUSD;
       totalVES += s.totalVES;
       totalCostUSD += s.totalCostUSD;
-      for (const p of s.payments) {
+      for (const p of s.payments || []) {
         if (p.method === 'usd_cash') cashUSD += p.amountUSD;
         if (p.method === 'ves_cash') cashVES += p.amountVES;
         if (p.method === 'pago_movil') pagoMovilVES += p.amountVES;
